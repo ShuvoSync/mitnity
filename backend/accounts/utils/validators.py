@@ -1,0 +1,40 @@
+import re
+from django.core.exceptions import ValidationError
+from phonenumbers import parse, is_valid_number
+from django.utils.translation import gettext_lazy as _
+
+
+def is_valid_phone_number(phone, country="BD"):
+    try:
+        parsed = parse(phone, country)
+        if not is_valid_number(parsed):
+            return False, "Invalid phone number for region"
+        return True, "Phone number is valid"
+    except Exception as e:
+        return False, "Enter a valid phone number"
+
+
+def is_valid_password(password):
+    """
+    Validate that the password:
+    - Is at least 8 characters long
+    - Contains at least 1 uppercase letter
+    - Contains at least 1 number
+    - Contains at least 1 special character
+    """
+    errors = []
+    
+    if len(password) < 8:
+        errors.append(_("Password must be at least 8 characters long."))
+    
+    if not re.search(r"[A-Z]", password):
+        errors.append(_("Password must contain at least one uppercase letter."))
+    
+    if not re.search(r"[0-9]", password):
+        errors.append(_("Password must contain at least one number."))
+    
+    if not re.search(r"[!@#$%^&*()_+\-=[\]{};':\"\\|,.<>/?]", password):
+        errors.append(_("Password must contain at least one special character."))
+    
+    if errors:
+        raise ValidationError(errors)

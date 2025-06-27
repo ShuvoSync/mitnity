@@ -1,0 +1,116 @@
+# Mitnity Project
+
+## Project Overview
+Mitnity is a Django-based backend project with Dockerized services for backend, PostgreSQL, and pgAdmin. This guide will help you set up and manage the project efficiently.
+
+---
+
+## 1. Local Development Setup (Without Docker)
+
+1. **Clone the repository:**
+   ```bash
+   git clone <your-repo-url>
+   cd Mitnity
+   ```
+2. **Create and activate a virtual environment:**
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate
+   ```
+3. **Install dependencies:**
+   ```bash
+   pip install -r backend/requirements.txt
+   ```
+4. **Configure environment variables:**
+   - Copy `.env.example` to `.env` and fill in the required values.
+5. **Apply migrations:**
+   ```bash
+   cd backend
+   python manage.py migrate
+   ```
+6. **Create a superuser:**
+   ```bash
+   python manage.py createsuperuser
+   ```
+7. **Run the development server:**
+   ```bash
+   python manage.py runserver
+   ```
+
+---
+
+## 2. Docker Setup & Commands
+
+### Build and Start All Services
+```bash
+docker-compose up --build
+```
+
+### Start Services (if already built)
+```bash
+docker-compose up
+```
+
+### Stop All Services
+```bash
+docker-compose down
+```
+
+### View Logs
+```bash
+docker-compose logs -f
+```
+
+### Run Django Management Commands (e.g., migrations)
+```bash
+docker-compose exec backend python manage.py makemigrations
+docker-compose exec backend python manage.py migrate
+docker-compose exec backend python manage.py createsuperuser
+```
+
+### Open a Shell in the Backend Container
+```bash
+docker-compose exec backend bash
+```
+
+### Rebuild Backend Only
+```bash
+docker-compose build backend
+```
+
+---
+
+## 3. Accessing Services
+- **Backend API:** http://localhost:8000/
+- **pgAdmin:** http://localhost:5050/ (login with credentials from your `.env`)
+- **Postgres DB:** localhost:5432 (credentials from `.env`)
+
+---
+
+## 4. Useful Tips
+- Update your `.env` file for secrets and DB credentials.
+- Static files can be collected with:
+  ```bash
+  docker-compose exec backend python manage.py collectstatic
+  ```
+- If you add new dependencies, rebuild the backend:
+  ```bash
+  docker-compose build backend
+  ```
+
+---
+
+## 5. Troubleshooting
+- If you get database connection errors, ensure the DB service is healthy and `.env` is correct.
+- For dependency issues, rebuild the backend container.
+- For shell access, always use `docker-compose exec backend bash`.
+
+---
+
+## 6. Requirements
+- Docker & Docker Compose
+- Python 3.13+ (for local development)
+
+---
+
+Feel free to extend this README as your project grows!

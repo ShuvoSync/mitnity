@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+
+# Django
+*.log
+*.pot
+*.pyc
+*.pyo
+*.db
+*.sqlite3
+media/
+staticfiles/
+.env
+.env.*
+
+# VSCode
+.vscode/
+
+# Docker
+*.pid
+*.seed
+*.bak
+*.swp
+
+# Migrations
+backend/*/migrations/
+!backend/*/migrations/__init__.py
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Others
+*.tgz
+*.tar.gz
+*.egg-info/
+
