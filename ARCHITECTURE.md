@@ -76,9 +76,9 @@ organizer does is in `events/services.py`.
 ## Finding an error
 
 1. Every response has an `X-Request-ID` header. A 500 error also shows it as `request_id`.
-2. Search the log for it: `docker-compose logs backend | grep <request_id>`
+2. Search the log for it: `docker compose logs backend | grep <request_id>`
 3. The log line names the module, for example `[events.views]`, and shows the exact line.
-4. Background work (emails, SMS) is in `docker-compose logs celery_worker`.
+4. Background work (emails, SMS) is in `docker compose logs celery_worker`.
 5. Fix it, then run that app's tests: `python backend/manage.py test events`
 
 An error with a `code`, such as `event_full`, is a rule and not a bug.
@@ -108,6 +108,14 @@ If a feature causes trouble when live, switch it off the same way.
 - Never log codes, passwords or tokens.
 - Keep secrets in `.env` only.
 - Once a month run `pip install pip-audit && pip-audit -r backend/requirements.txt`.
+
+## Containers: keep both Docker and Podman working
+
+- Write image names in full: `docker.io/library/postgres:...`.
+- Add `:z` to folders of the project that a container uses.
+- Do not use `condition: service_healthy`; Podman needs systemd for it. Use
+  `backend/wait.py` in the command.
+- Do not use the volume option `nocopy`. Write a command as a list if it holds `${NAME:?text}`.
 
 ## Tests and the live server
 

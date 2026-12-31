@@ -41,48 +41,56 @@ Mitnity is a Django-based backend project with Dockerized services for backend, 
 
 ## 2. Docker Setup & Commands
 
+### With Podman
+Install these once. The `docker` command then runs Podman, and every command below works
+as it is written:
+```bash
+sudo dnf install podman-docker podman-compose    # Fedora
+sudo apt install podman-docker podman-compose    # Ubuntu, Debian
+```
+
 ### Build and Start All Services
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 ### Start Services (if already built)
 ```bash
-docker-compose up
+docker compose up
 ```
 
 ### Stop All Services
 ```bash
-docker-compose down
+docker compose down
 ```
 
 ### View Logs
 ```bash
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ### Run Django Management Commands (e.g., migrations)
 ```bash
-docker-compose exec backend python backend/manage.py makemigrations
-docker-compose exec backend python backend/manage.py migrate
-docker-compose exec backend python backend/manage.py createsuperuser
+docker compose exec backend python backend/manage.py makemigrations
+docker compose exec backend python backend/manage.py migrate
+docker compose exec backend python backend/manage.py createsuperuser
 ```
 
 ### Open a Shell in the Backend Container
 ```bash
-docker-compose exec backend bash
+docker compose exec backend bash
 ```
 
 ### Rebuild Backend Only
 ```bash
-docker-compose build backend
+docker compose build backend
 ```
 
 ---
 
 ### Run the Tests
 ```bash
-docker-compose exec backend python backend/manage.py test accounts events payments core
+docker compose exec backend python backend/manage.py test accounts events payments core
 ```
 Tests need `DJANGO_DEBUG=True`, Postgres and Redis.
 
@@ -180,11 +188,11 @@ How the code is organized: see `ARCHITECTURE.md`. The live server: see `DEPLOY.m
 - Update your `.env` file for secrets and DB credentials.
 - Static files can be collected with:
   ```bash
-  docker-compose exec backend python backend/manage.py collectstatic
+  docker compose exec backend python backend/manage.py collectstatic
   ```
 - If you add new dependencies, rebuild the backend:
   ```bash
-  docker-compose build backend
+  docker compose build backend
   ```
 
 ---
@@ -192,12 +200,12 @@ How the code is organized: see `ARCHITECTURE.md`. The live server: see `DEPLOY.m
 ## 5. Troubleshooting
 - If you get database connection errors, ensure the DB service is healthy and `.env` is correct.
 - For dependency issues, rebuild the backend container.
-- For shell access, always use `docker-compose exec backend bash`.
+- For shell access, always use `docker compose exec backend bash`.
 
 ---
 
 ## 6. Requirements
-- Docker & Docker Compose
+- Docker with Compose, or Podman with `podman-docker` and `podman-compose`
 - Python 3.13+ (for local development)
 
 ---

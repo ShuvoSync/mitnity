@@ -14,7 +14,8 @@ the live server. It runs:
 
 ## You need
 
-- A server with Ubuntu, 2 GB memory or more, and Docker with the Compose plugin
+- A server with Ubuntu, 2 GB memory or more, and Docker with the Compose plugin,
+  or Podman with `podman-docker` and `podman-compose`
 - A domain or subdomain for the API, for example `api.example.com`, whose DNS
   A record points to the server
 - Only ports 22, 80 and 443 open in the firewall
@@ -73,6 +74,18 @@ the live server. It runs:
 5. Open `https://api.example.com/health/`. It must say `{"status": "ok"}`.
 6. Send yourself a real ticket for a test event.
 
+## Only with Podman
+
+The commands on this page stay the same. Do this once, as the user that runs Mitnity, so that it may open ports 80 and 443 and
+starts again after the server restarts:
+
+```bash
+echo net.ipv4.ip_unprivileged_port_start=80 | sudo tee /etc/sysctl.d/50-web-ports.conf
+sudo sysctl --system
+sudo loginctl enable-linger $USER
+systemctl --user enable --now podman-restart.service
+```
+
 ## Installing a new version
 
 ```bash
@@ -103,7 +116,7 @@ $C up -d
 Pictures:
 
 ```bash
-docker run --rm -v mitnity-prod_media:/media -v ./backups:/backups debian \
+docker run --rm -v mitnity-prod_media:/media -v ./backups:/backups:z docker.io/library/debian \
     tar -xzf /backups/media_<date>.tar.gz -C /media
 ```
 
