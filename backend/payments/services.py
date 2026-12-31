@@ -31,27 +31,32 @@ Status = Payment.Status
 PAGE_MINUTES = 31  # Stripe allows no less than 30.
 
 
+def open_page(order):
+    """The payment that the guest can still finish, or None."""
+    return (
+        order.payments.filter(
+            status=Status.PENDING,
+            expires_at__gt=timezone.now() + timedelta(minutes=2),
+        )
+        .exclude(checkout_url="")
+        .first()
+    )
+
+
 def start_checkout(order):
     """Returns the address of the payment page.
 
     Call after orders.confirm_order(), which keeps the places for longer than
     the page works.
     """
-    now = timezone.now()
-    payment = (
-        order.payments.filter(
-            status=Status.PENDING, expires_at__gt=now + timedelta(minutes=2)
-        )
-        .exclude(checkout_url="")
-        .first()
-    )
+    payment = open_page(order)
     if payment:
         return payment.checkout_url
     payment = Payment.objects.create(
         order=order,
         amount=order.total,
         currency=order.event.currency,
-        expires_at=now + timedelta(minutes=PAGE_MINUTES),
+        expires_at=timezone.now() + timedelta(minutes=PAGE_MINUTES),
     )
     try:
         payment.checkout_url = stripe_api.create_checkout(

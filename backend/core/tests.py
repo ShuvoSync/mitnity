@@ -29,7 +29,7 @@ class ErrorTests(TestCase):
         client = APIClient(raise_request_exception=False)
         with patch("events.views.PublicEventView.get_object", side_effect=RuntimeError("secret info")):
             with self.assertLogs("events.views", "ERROR") as logs:
-                response = client.get("/e/anything/")
+                response = client.get("/api/v1/e/anything/")
         body = response.json()
         self.assertEqual(response.status_code, 500)
         self.assertEqual(body["request_id"], response["X-Request-ID"])
@@ -40,7 +40,7 @@ class ErrorTests(TestCase):
         client = APIClient()
         codes = [
             client.post(
-                "/login/",
+                "/api/v1/login/",
                 {"email": "a@b.com", "password": "x"},
                 format="json",
                 HTTP_X_FORWARDED_FOR=f"1.1.1.{i}",

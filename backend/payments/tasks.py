@@ -1,9 +1,9 @@
 from celery import shared_task
 
+from core.queue import RETRY
 
-@shared_task(
-    autoretry_for=(Exception,), retry_backoff=10, max_retries=3, ignore_result=True
-)
+
+@shared_task(**RETRY)
 def send_refund(refund_id):
     from payments import services
 

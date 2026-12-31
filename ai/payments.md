@@ -52,6 +52,7 @@ class SalesSerializer(Serializer)
 # All payment rules.
 Status = Payment.Status
 PAGE_MINUTES = 31
+def open_page(order)  # The payment that the guest can still finish, or None.
 def start_checkout(order)  # Returns the address of the payment page.  [raises PaymentUnavailableError; calls stripe_api.create_checkout]
 def handle_webhook(body, signature)  [calls stripe_api.read_paid_webhook, orders.lock_event, orders.confirm_paid, orders.send_order_email, queue_task, orders.Order.objects.get]
 def add_refund(order, amount)  # Plan to give back this much. Never more than was paid.
@@ -72,7 +73,7 @@ def send_refund(refund_id)
 def retry_refunds()
 
 ## backend/payments/tests.py
-tickets only after payment; page sends the guest to stripe; fake webhooks are refused; opening the link twice reuses the page; paying twice gives one payment back; unpaid place goes to the waiting list; each cancelled ticket is refunded until the event starts; cancelling the event refunds everyone once; failed refund is tried again but never sent twice; stripe outage can be retried; price rules; only the owner sees sales; late payments for the last place
+tickets only after payment; page sends the guest to stripe; fake webhooks are refused; opening the link twice reuses the page; paying twice gives one payment back; unpaid place goes to the waiting list; each cancelled ticket is refunded until the event starts; cancelling the event refunds everyone once; failed refund is tried again but never sent twice; places are not kept forever without paying; stripe outage can be retried; price rules; only the owner sees sales; late payments for the last place
 
 ## backend/payments/urls.py
   path('payments/webhook/', views.StripeWebhookView.as_view(), name='webhook')

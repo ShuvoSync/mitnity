@@ -49,7 +49,7 @@ NEW -> WAITING -> (one of the two above, when places become free)
 2. The guest opens the link and presses the button. Now places are taken. An order
    that costs money keeps them for 40 minutes and goes to Stripe's page.
    Card details never reach us.
-3. Stripe calls `/payments/webhook/`. **Only this gives paid tickets**, never the
+3. Stripe calls `/api/v1/payments/webhook/`. **Only this gives paid tickets**, never the
    page the guest sees after paying.
 4. If the places are gone by then, or the guest paid twice, the money goes back.
 5. Every ticket has its own QR code and can be cancelled on its own. The price of
@@ -65,6 +65,13 @@ NEW -> WAITING -> (one of the two above, when places become free)
 
 All of this is in `events/orders.py` and `payments/services.py`. What the
 organizer does is in `events/services.py`.
+
+## Website now, Android later
+
+- Every API address starts with `/api/v1/`. Adding fields is always fine. Never remove or
+  rename something in v1 that an installed app uses: add `/api/v2/` next to it.
+- The API knows nothing about the website. Both apps use the same addresses and JWT login.
+- `/api/schema/` describes the whole API, so TypeScript types can be made from it.
 
 ## Finding an error
 

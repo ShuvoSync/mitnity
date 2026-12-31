@@ -8,6 +8,7 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 from core.health import health
+from events.views import OrderPageView
 # Feature name in settings.FEATURES -> its URLs
 FEATURE_URLS = {
     "events": "events.urls",
@@ -16,6 +17,7 @@ FEATURE_URLS = {
 
 
 def feature_urls():
+    """The API addresses of the features that are switched on."""
     return [
         path("", include(urls))
         for name, urls in FEATURE_URLS.items()
@@ -23,12 +25,22 @@ def feature_urls():
     ]
 
 
+# The simple order page is a web page, not part of the API.
+page_urls = (
+    [path("go/<str:code>/", OrderPageView.as_view(), name="order-page")]
+    if settings.FEATURES["events"]
+    else []
+)
+
+# An installed Android app keeps calling the version it was made for. When
+# something has to change in a way that breaks it, add api/v2/ and keep this.
+api_urls = [path("", include("accounts.urls")), *feature_urls()]
+
 urlpatterns = [
     path("health/", health, name="health"),
+    *page_urls,
     path("admin/", admin.site.urls),
-    path("", include("accounts.urls")),
-    path("", include("verification.urls")),
-    *feature_urls(),
+    path("api/v1/", include(api_urls)),
 ]
 if settings.API_DOCS_ENABLED:
     urlpatterns += [

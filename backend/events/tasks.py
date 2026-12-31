@@ -3,15 +3,9 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
+from core.queue import RETRY
 from events.models import Order
 from events.tickets import qr_png
-
-RETRY = {
-    "autoretry_for": (Exception,),
-    "retry_backoff": 10,
-    "max_retries": 3,
-    "ignore_result": True,
-}
 
 
 def _get(order_id, status=None):

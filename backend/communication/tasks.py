@@ -5,14 +5,9 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
-logger = logging.getLogger(__name__)
+from core.queue import RETRY
 
-RETRY = {
-    "autoretry_for": (Exception,),
-    "retry_backoff": 10,
-    "max_retries": 3,
-    "ignore_result": True,
-}
+logger = logging.getLogger(__name__)
 
 
 @shared_task(**RETRY)

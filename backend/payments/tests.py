@@ -20,7 +20,7 @@ from payments import services
 from payments.models import Payment, Refund
 
 # So that these tests also run while the feature is switched off
-urlpatterns = [path("", include("payments.urls")), path("", include("core.urls"))]
+urlpatterns = [path("api/v1/", include("payments.urls")), path("", include("core.urls"))]
 
 SECRET = "whsec_test"
 ON = {
@@ -65,7 +65,7 @@ class PaymentTests(EventBase):
     def create(self, price="50.00", currency="AED", **extra):
         event = super().create(publish=False, currency=currency, **extra)
         kind = event.ticket_types.get()
-        url = f"/events/{event.id}/ticket-types/{kind.id}/"
+        url = f"/api/v1/events/{event.id}/ticket-types/{kind.id}/"
         response = self.client.patch(url, {"price": price}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         return events.publish(event)
@@ -79,7 +79,7 @@ class PaymentTests(EventBase):
     def webhook(self, *args, **kwargs):
         body, signature = signed(*args, **kwargs)
         return self.guest.post(
-            "/payments/webhook/", body, content_type="application/json",
+            "/api/v1/payments/webhook/", body, content_type="application/json",
             HTTP_STRIPE_SIGNATURE=signature,
         )
 
@@ -99,7 +99,7 @@ class PaymentTests(EventBase):
         event = self.create()
         kind = str(event.ticket_types.get().id)
         free = self.add_type(event, "Child")
-        self.assertEqual(self.guest.get(f"/e/{event.slug}/").data["ticket_types"][1]["price"], "50.00")
+        self.assertEqual(self.guest.get(f"/api/v1/e/{event.slug}/").data["ticket_types"][1]["price"], "50.00")
         items = [{"ticket_type": kind, "quantity": 2}, {"ticket_type": free, "quantity": 1}]
         self.order(event, items=items)
         self.assertIn("100.00 AED", mail.outbox[0].body)
@@ -135,7 +135,7 @@ class PaymentTests(EventBase):
         payment = self.open_page()
         self.assertEqual(self.webhook(payment.id, secret="wrong").status_code, 400)
         self.assertEqual(self.webhook(payment.id, when=int(time.time()) - 3600).status_code, 400)
-        no_signature = self.guest.post("/payments/webhook/", {}, format="json")
+        no_signature = self.guest.post("/api/v1/payments/webhook/", {}, format="json")
         self.assertEqual(no_signature.status_code, 400)
         with override_settings(STRIPE_WEBHOOK_SECRET=""):
             self.assertEqual(self.webhook(payment.id, secret="").status_code, 503)
@@ -161,7 +161,7 @@ class PaymentTests(EventBase):
         self.assertEqual((refund.payment_id, refund.status, refund.amount), (second.id, "done", 50))
         self.assertEqual((self.status(), Registration.objects.count()), ("confirmed", 1))
         # Cancelling afterwards returns the first payment, not the second again.
-        self.guest.post(f"/orders/{self.code()}/cancel/")
+        self.guest.post(f"/api/v1/orders/{self.code()}/cancel/")
         self.assertEqual(set(Refund.objects.values_list("payment_id", flat=True)), {first.id, second.id})
 
     def test_unpaid_place_goes_to_the_waiting_list(self):
@@ -189,13 +189,13 @@ class PaymentTests(EventBase):
         codes = list(Registration.objects.values_list("ticket_code", flat=True))
         now = timezone.now()
         Event.objects.update(starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=1))
-        self.assertEqual(self.guest.post(f"/tickets/{codes[0]}/cancel/").status_code, 409)
+        self.assertEqual(self.guest.post(f"/api/v1/tickets/{codes[0]}/cancel/").status_code, 409)
         Event.objects.update(starts_at=now + timedelta(minutes=30))
-        self.assertEqual(self.guest.post(f"/tickets/{codes[0]}/cancel/").status_code, 200)
-        self.assertEqual(self.guest.post(f"/tickets/{codes[0]}/cancel/").status_code, 404)
+        self.assertEqual(self.guest.post(f"/api/v1/tickets/{codes[0]}/cancel/").status_code, 200)
+        self.assertEqual(self.guest.post(f"/api/v1/tickets/{codes[0]}/cancel/").status_code, 404)
         self.assertEqual(self.refunded(), [5000])
         self.assertEqual(self.refund.call_args.kwargs["payment_intent"], f"pi_{payment.id}")
-        self.guest.post(f"/orders/{self.code()}/cancel/")
+        self.guest.post(f"/api/v1/orders/{self.code()}/cancel/")
         self.assertEqual(self.refunded(), [5000, 10000])
         self.assertEqual(self.status(), "cancelled")
 
@@ -204,19 +204,19 @@ class PaymentTests(EventBase):
         self.buy(event, "a@b.com", quantity=2)
         self.buy(event, "b@b.com")
         ticket = Registration.objects.filter(email="a@b.com").first().ticket_code
-        self.guest.post(f"/tickets/{ticket}/cancel/")
+        self.guest.post(f"/api/v1/tickets/{ticket}/cancel/")
         self.order(event, "open@b.com")
         still_open = self.open_page("open@b.com")
-        url = f"/events/{event.id}/sales/"
+        url = f"/api/v1/events/{event.id}/sales/"
         sales = self.client.get(url).data
         self.assertEqual((sales["received_amount"], sales["net_amount"]), ("150.00", "100.00"))
         self.assertEqual(sales["tickets"], [{"name": "Regular", "price": "50.00", "valid": 2}])
-        self.client.post(f"/events/{event.id}/cancel/")
+        self.client.post(f"/api/v1/events/{event.id}/cancel/")
         self.assertEqual(self.refunded(), [5000, 5000, 5000])
         self.assertIn("money back", mail.outbox[-1].body)
         # Nobody can get the money a second time.
         for email in ("a@b.com", "b@b.com"):
-            self.assertEqual(self.guest.post(f"/orders/{self.code(email)}/cancel/").status_code, 409)
+            self.assertEqual(self.guest.post(f"/api/v1/orders/{self.code(email)}/cancel/").status_code, 409)
         self.webhook(still_open.id)
         self.assertEqual(self.refunded(), [5000] * 4)
         self.assertEqual(self.client.get(url).data["net_amount"], "0.00")
@@ -238,6 +238,16 @@ class PaymentTests(EventBase):
         refund.refresh_from_db()
         self.assertEqual((refund.status, self.refunded()), ("done", []))
 
+    def test_places_are_not_kept_forever_without_paying(self):
+        self.order(self.create())
+        for _ in range(3):
+            self.open_page()
+            Payment.objects.update(expires_at=timezone.now())
+        kept_until = Order.objects.get().reserved_until
+        response = self.confirm()
+        self.assertEqual((response.status_code, response.data["code"]), (404, "invalid_order"))
+        self.assertEqual(Order.objects.get().reserved_until, kept_until)
+
     def test_stripe_outage_can_be_retried(self):
         self.order(self.create())
         self.checkout.side_effect = stripe.APIConnectionError("down")
@@ -248,19 +258,19 @@ class PaymentTests(EventBase):
 
     def test_price_rules(self):
         event = self.create()
-        url = f"/events/{event.id}/ticket-types/"
+        url = f"/api/v1/events/{event.id}/ticket-types/"
         for bad in ("-1", "1", "abc"):
             self.assertEqual(self.client.post(url, {"name": "X", "price": bad}, format="json").status_code, 400, bad)
-        self.assertEqual(self.client.patch(f"/events/{event.id}/", {"currency": ""}, format="json").status_code, 400)
+        self.assertEqual(self.client.patch(f"/api/v1/events/{event.id}/", {"currency": ""}, format="json").status_code, 400)
         no_currency = super().create(publish=False)
-        response = self.client.post(f"/events/{no_currency.id}/ticket-types/", {"name": "X", "price": "50"}, format="json")
+        response = self.client.post(f"/api/v1/events/{no_currency.id}/ticket-types/", {"name": "X", "price": "50"}, format="json")
         self.assertEqual(response.data["code"], "invalid_price")
         # A new price does not affect someone who already ordered.
         self.order(event)
         kind = event.ticket_types.get()
         self.assertEqual(self.client.patch(f"{url}{kind.id}/", {"price": "70"}, format="json").status_code, 200)
         self.assertEqual(self.open_page().amount, 50)
-        self.assertEqual(self.client.patch(f"/events/{event.id}/", {"currency": "USD"}, format="json").status_code, 409)
+        self.assertEqual(self.client.patch(f"/api/v1/events/{event.id}/", {"currency": "USD"}, format="json").status_code, 409)
         with override_settings(FEATURES={"events": True, "payments": False}):
             self.assertEqual(self.order(event, "x@b.com").data["code"], "event_closed")
 
@@ -268,7 +278,7 @@ class PaymentTests(EventBase):
         event = self.create()
         events.add_helper(event, "helper@b.com")
         self.guest.force_authenticate(make_user("helper@b.com"))
-        self.assertEqual(self.guest.get(f"/events/{event.id}/sales/").status_code, 404)
+        self.assertEqual(self.guest.get(f"/api/v1/events/{event.id}/sales/").status_code, 404)
 
 
 @override_settings(**ON)

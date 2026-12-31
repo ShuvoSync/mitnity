@@ -89,6 +89,9 @@ Tests need `DJANGO_DEBUG=True`, Postgres and Redis.
 ---
 
 ## Auth API
+**Every API address starts with `/api/v1`**, for example `/api/v1/login/`. An installed
+Android app keeps working when a later version of the API is added next to it.
+
 All requests are `POST` with JSON unless noted.
 
 | Step | URL | Body |
@@ -113,6 +116,7 @@ Add `resend/` to any verify URL to get a new code (send `verification_id`).
 ---
 
 ## Events API
+These also start with `/api/v1`.
 
 | Who | Step | Request |
 |---|---|---|
@@ -153,9 +157,9 @@ email is sent.
 
 ### Turning on paid tickets
 1. Create a Stripe account and copy the **test** secret key into `STRIPE_SECRET_KEY`.
-2. In Stripe, add a webhook to `https://<your-api>/payments/webhook/` for the event
+2. In Stripe, add a webhook to `https://<your-api>/api/v1/payments/webhook/` for the event
    `checkout.session.completed`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
-   On your own computer use `stripe listen --forward-to localhost:8000/payments/webhook/`,
+   On your own computer use `stripe listen --forward-to localhost:8000/api/v1/payments/webhook/`,
    which prints a secret.
 3. Set `PUBLIC_URL` to the address of the API, set `FEATURE_PAYMENTS=True`, restart.
 4. Set `currency` on an event and a `price` on its ticket type. Buy a ticket with card `4242 4242 4242 4242`, then cancel it and check the refund.

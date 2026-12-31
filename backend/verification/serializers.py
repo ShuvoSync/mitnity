@@ -21,19 +21,11 @@ class VerificationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class CodeSerializer(serializers.Serializer):
-    code = serializers.RegexField(
-        r"^[0-9]{6}$", error_messages={"invalid": "Code must be 6 digits."}
-    )
-
-
 class VerificationIdSerializer(serializers.Serializer):
     verification_id = serializers.UUIDField()
 
 
-class VerificationCodeSerializer(VerificationIdSerializer, CodeSerializer):
-    pass
-
-
-class EmptySerializer(serializers.Serializer):
-    pass
+class CodeSerializer(VerificationIdSerializer):
+    code = serializers.RegexField(
+        r"^[0-9]{6}$", error_messages={"invalid": "Code must be 6 digits."}
+    )
