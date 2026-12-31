@@ -40,3 +40,7 @@ Thumbs.db
 *.tgz
 *.tar.gz
 *.egg-info/
+upload.xml
+*.rdb
+new_extracted_folder/
+mitnity-*.zip

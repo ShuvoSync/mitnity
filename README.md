@@ -82,7 +82,7 @@ docker-compose build backend
 
 ### Run the Tests
 ```bash
-docker-compose exec backend python backend/manage.py test accounts
+docker-compose exec backend python backend/manage.py test accounts events core
 ```
 Tests need `DJANGO_DEBUG=True`, Postgres and Redis.
 
@@ -108,6 +108,26 @@ All requests are `POST` with JSON unless noted.
 | Confirm new phone | `/auth/phone/change/verify/` | `verification_id`, `code` |
 
 Add `resend/` to any verify URL to get a new code (send `verification_id`).
+
+---
+
+## Events API
+
+| Who | Step | Request |
+|---|---|---|
+| Organizer | List or create | `GET` / `POST /events/` |
+| Organizer | View, edit, delete a draft | `GET` / `PATCH` / `DELETE /events/<id>/` |
+| Organizer | Publish or cancel | `POST /events/<id>/publish/`, `POST /events/<id>/cancel/` |
+| Organizer | Guest list | `GET /events/<id>/guests/` |
+| Organizer | Check in a guest | `POST /events/<id>/check-in/` with `ticket_code` |
+| Guest | Event page | `GET /e/<slug>/` |
+| Guest | Join | `POST /e/<slug>/join/` with `name`, `email` |
+| Guest | View or cancel a ticket | `GET /tickets/<code>/`, `POST /tickets/<code>/cancel/` |
+
+To create an event, send `title`, `starts_at` and `ends_at`. Optional:
+`description`, `venue`, `timezone`, `capacity`, `cover_image`.
+
+How the code is organized: see `ARCHITECTURE.md`.
 
 ---
 

@@ -7,7 +7,6 @@ The only place that creates, sends and checks verification codes.
 """
 import hashlib
 import hmac
-import logging
 import secrets
 from datetime import timedelta
 
@@ -17,6 +16,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.models import User
+from core.queue import queue_task
 from communication.tasks import send_verification_email, send_verification_sms
 from verification.choices import (
     VerificationMethod,
@@ -31,7 +31,6 @@ from verification.exceptions import (
 )
 from verification.models import Verification
 
-logger = logging.getLogger(__name__)
 RESET_SALT = "mitnity.password-reset"
 
 
@@ -63,17 +62,13 @@ def _deliver(verification, code):
         if verification.verification_method == VerificationMethod.EMAIL
         else send_verification_sms
     )
-    try:
-        task.delay(
-            to=verification.identifier,
-            code=code,
-            purpose=verification.get_purpose_display(),
-            minutes=_setting("EXPIRY_MINUTES"),
-        )
-        return True
-    except Exception:
-        logger.exception("Could not queue verification %s", verification.id)
-        return False
+    return queue_task(
+        task,
+        to=verification.identifier,
+        code=code,
+        purpose=verification.get_purpose_display(),
+        minutes=_setting("EXPIRY_MINUTES"),
+    )
 
 
 def start(*, user, method, purpose, identifier, request=None):

@@ -22,7 +22,10 @@ if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("Set DJANGO_SECRET_KEY when DEBUG is off.")
     SECRET_KEY = "django-insecure-fallback-key-for-dev-only"
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "*").split(",")
+# With DEBUG off you must list your real domains in .env
+ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "*" if DEBUG else "").split(",")
+# The API docs are public only while developing
+API_DOCS_ENABLED = os.getenv("API_DOCS_ENABLED", str(DEBUG)) == "True"
 # Application definition
 DEFAULT_APPS = [
     "django.contrib.admin",
@@ -41,21 +44,9 @@ LOCAL_APPS = [
 ]
 THIRD_PARTY_APPS = [
     "corsheaders",
-    "django.contrib.sites",
     "rest_framework",
-    "rest_framework.authtoken",
     "rest_framework_simplejwt.token_blacklist",
     "phonenumber_field",
-    # Authentication
-    "allauth",
-    "allauth.account",
-    "allauth.socialaccount",
-    "dj_rest_auth",
-    "dj_rest_auth.registration",
-    "oauth2_provider",
-    # Social Providers
-    "allauth.socialaccount.providers.google",
-    "allauth.socialaccount.providers.facebook",
     "drf_spectacular",
 ]
 INSTALLED_APPS = DEFAULT_APPS + LOCAL_APPS + THIRD_PARTY_APPS
@@ -69,10 +60,7 @@ DEFAULT_MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
-THIRD_PARTY_MIDDLEWARE = [
-    "allauth.account.middleware.AccountMiddleware",  # Required for allauth
-]
-MIDDLEWARE = DEFAULT_MIDDLEWARE + THIRD_PARTY_MIDDLEWARE
+MIDDLEWARE = ["core.request_id.RequestIDMiddleware"] + DEFAULT_MIDDLEWARE
 ROOT_URLCONF = "core.urls"
 TEMPLATES = [
     {

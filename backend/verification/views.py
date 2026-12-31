@@ -43,6 +43,7 @@ class ConfirmMixin:
 
     purposes = None
     permission_classes = [AllowAny]
+    throttle_scope = "auth"
 
     def get_actor(self):
         user = self.request.user
