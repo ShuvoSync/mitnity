@@ -1,4 +1,4 @@
-# core: settings, feature switches, errors, uploads, queue
+# core: settings, feature switches, errors, uploads, queue, health
 
 ## backend/core/celery.py
 app = Celery('mitnity')
@@ -10,6 +10,9 @@ def debug_task()
 # How errors reach the user. A 500 error shows only the request ID (see core/request_id.py); search the log for that ID...
 def exception_handler(exc, context)  # Expected errors become JSON; unexpected ones are logged by module.
 def server_error(request)  # Never shows internal details to the user.
+
+## backend/core/health.py
+def health(request)  # Can this server do its work? Says nothing about what is broken.
 
 ## backend/core/queue.py
 def queue_task(task, **kwargs)  # Send work to Celery. Returns False if the queue is unreachable.
@@ -99,10 +102,10 @@ TWILIO_PHONE_NUMBER = get_env('TWILIO_PHONE_NUMBER')
 PUBLIC_URL = get_env('PUBLIC_URL', 'http://localhost:8000').rstrip('/')
 STRIPE_SECRET_KEY = (hidden)
 STRIPE_WEBHOOK_SECRET = (hidden)
-PAYMENT_DONE_URL = get_env('PAYMENT_DONE_URL') or f'{PUBLIC_URL}/payments/done/'
+ORDER_PAGE_URL = (get_env('ORDER_PAGE_URL') or f'{PUBLIC_URL}/go').rstrip('/')
 
 ## backend/core/tests.py
-switch controls urls; crash is traceable but hides details; login is rate limited and header cannot bypass it
+switch controls urls; health; crash is traceable but hides details; login is rate limited and header cannot bypass it
 
 ## backend/core/uploads.py
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -113,6 +116,7 @@ class SafeImageField(ImageField)  # Checks size and real content, and replaces t
 ## backend/core/urls.py
 FEATURE_URLS = {'events': 'events.urls', 'payments': 'payments.urls'}
 def feature_urls()
+  path('health/', health, name='health')
   path('admin/', admin.site.urls)
   path('', include('accounts.urls'))
   path('', include('verification.urls'))

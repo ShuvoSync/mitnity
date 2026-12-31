@@ -1,0 +1,11 @@
+{% autoescape off %}Hello {{ order.name }},
+
+A place is free at {{ event.title }}.
+
+{% include "events/_details.txt" %}{% include "events/_items.txt" %}
+We keep it for you until {{ pay_before|date:"l, j F Y, H:i" }} ({{ event.timezone }}). After that it goes to someone else.
+
+Pay here:
+{{ link }}
+
+The Mitnity Team{% endautoescape %}

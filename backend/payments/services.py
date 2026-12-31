@@ -1,9 +1,9 @@
 """
 All payment rules.
 
-    start_checkout()   the guest opened the payment link
-    handle_webhook()   Stripe says that money arrived. Only this gives a ticket
-    mark_for_refund()  } used by events when a ticket or event is cancelled
+    start_checkout()   the guest wants to pay for an order
+    handle_webhook()   Stripe says that money arrived. Only this gives tickets
+    add_refund()       } used by events when a ticket or event is cancelled
     send_refunds()     }
 """
 
@@ -11,46 +11,51 @@ import logging
 from datetime import timedelta
 
 import stripe
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
 from core.queue import queue_task
-from events import services as events
+from events import orders
 from events.tasks import send_refund_email
 from payments import stripe_api
 from payments.exceptions import PaymentUnavailableError
-from payments.models import Payment
-from payments.tasks import refund_payment
+from payments.models import Payment, Refund
+from payments.tasks import send_refund
 
 logger = logging.getLogger(__name__)
 Status = Payment.Status
 
-# Stripe allows no less than 30 minutes. The place is kept a little longer than
-# the payment page works, so that a last-second payment still counts.
-PAGE_MINUTES = 31
-HOLD_MINUTES = 40
+PAGE_MINUTES = 31  # Stripe allows no less than 30.
 
 
-def start_checkout(ticket_code):
-    """Returns the address of the payment page."""
-    registration = events.hold_for_payment(ticket_code, HOLD_MINUTES)
+def start_checkout(order):
+    """Returns the address of the payment page.
+
+    Call after orders.confirm_order(), which keeps the places for longer than
+    the page works.
+    """
     now = timezone.now()
-    payment = registration.payments.filter(
-        status=Status.PENDING, expires_at__gt=now + timedelta(minutes=2)
-    ).exclude(checkout_url="").first()
+    payment = (
+        order.payments.filter(
+            status=Status.PENDING, expires_at__gt=now + timedelta(minutes=2)
+        )
+        .exclude(checkout_url="")
+        .first()
+    )
     if payment:
         return payment.checkout_url
     payment = Payment.objects.create(
-        registration=registration,
-        amount=registration.event.price,
-        currency=registration.event.currency,
+        order=order,
+        amount=order.total,
+        currency=order.event.currency,
         expires_at=now + timedelta(minutes=PAGE_MINUTES),
     )
     try:
         payment.checkout_url = stripe_api.create_checkout(
-            payment, title=registration.event.title, email=registration.email
+            payment, return_url=f"{settings.ORDER_PAGE_URL}/{order.code}/"
         )
     except (stripe.StripeError, PaymentUnavailableError):
         logger.exception("Could not start payment %s", payment.id)
@@ -67,78 +72,100 @@ def handle_webhook(body, signature):
         return
     payment_id, payment_intent = paid
     try:
-        found = Payment.objects.select_related("registration").get(id=payment_id)
+        found = Payment.objects.select_related("order").get(id=payment_id)
     except (Payment.DoesNotExist, ValidationError):
         logger.error("Stripe reported an unknown payment: %s", payment_id)
         return
+    refunds = []
     with transaction.atomic():
-        event = events.lock_event(found.registration.event_id)
+        event = orders.lock_event(found.order.event_id)
         payment = Payment.objects.select_for_update().get(pk=found.pk)
         if payment.paid_at:
             return  # Stripe may send the same message more than once.
-        has_place = events.confirm_paid(event, payment.registration_id)
-        payment.status = Status.PAID if has_place else Status.REFUNDING
+        payment.status = Status.PAID
         payment.payment_intent = payment_intent
         payment.paid_at = timezone.now()
         payment.save()
-    logger.info("Payment %s received, place given: %s", payment.id, has_place)
-    if has_place:
-        events.send_ticket(payment.registration_id)
+        has_places = orders.confirm_paid(event, payment.order_id)
+        if not has_places:
+            refunds = [Refund.objects.create(payment=payment, amount=payment.amount)]
+    logger.info("Payment %s received, tickets given: %s", payment.id, has_places)
+    if has_places:
+        orders.send_order_email(orders.Order.objects.get(pk=payment.order_id))
     else:
-        send_refunds([payment.id])
-        queue_task(send_refund_email, registration_id=str(payment.registration_id))
+        send_refunds(refunds)
+        queue_task(send_refund_email, order_id=str(payment.order_id))
 
 
-def mark_for_refund(registration_ids):
-    """Call inside a transaction, then pass the result to send_refunds()."""
+def add_refund(order, amount):
+    """Plan to give back this much. Never more than was paid.
+
+    Call inside a transaction, then pass the result to send_refunds().
+    """
+    if not amount:
+        return []
     payments = Payment.objects.select_for_update().filter(
-        registration__in=registration_ids, status=Status.PAID
+        order=order, status=Status.PAID
     )
-    ids = [payment.id for payment in payments]
-    Payment.objects.filter(id__in=ids).update(
-        status=Status.REFUNDING, updated_at=timezone.now()
-    )
-    return ids
+    for payment in payments:
+        returned = payment.refunds.aggregate(sum=Sum("amount"))["sum"] or 0
+        if payment.amount - returned >= amount:
+            return [Refund.objects.create(payment=payment, amount=amount)]
+    logger.error("No payment to refund %s for order %s", amount, order.pk)
+    return []
 
 
-def send_refunds(payment_ids):
+def send_refunds(refunds):
     # If the queue is down, retry_refunds picks them up within the hour.
-    for payment_id in payment_ids:
-        queue_task(refund_payment, payment_id=str(payment_id))
+    for refund in refunds:
+        queue_task(send_refund, refund_id=str(refund.pk))
 
 
-def refund(payment_id):
-    payment = Payment.objects.get(id=payment_id)
-    if payment.status != Status.REFUNDING:
-        return
-    stripe_api.refund(payment)
-    Payment.objects.filter(id=payment_id).update(
-        status=Status.REFUNDED, refunded_at=timezone.now(), updated_at=timezone.now()
+@transaction.atomic
+def refund(refund_id):
+    # Locked while we talk to Stripe, so that it cannot be sent twice at once.
+    refund = (
+        Refund.objects.select_for_update(of=("self",))
+        .select_related("payment")
+        .get(pk=refund_id)
     )
-    logger.info("Payment %s refunded", payment_id)
+    if refund.status == Refund.Status.DONE:
+        return
+    stripe_api.refund(refund)
+    refund.status = Refund.Status.DONE
+    refund.done_at = timezone.now()
+    refund.save(update_fields=["status", "done_at"])
+    logger.info("Refund %s sent", refund_id)
 
 
 def retry_refunds():
-    old = Payment.objects.filter(
-        status=Status.REFUNDING, updated_at__lt=timezone.now() - timedelta(minutes=30)
+    late = list(
+        Refund.objects.filter(
+            status=Refund.Status.PENDING,
+            created_at__lt=timezone.now() - timedelta(minutes=30),
+        )
     )
-    ids = list(old.values_list("id", flat=True))
-    if ids:
-        logger.error("%s refunds are late, trying again", len(ids))
-    send_refunds(ids)
+    if late:
+        logger.error("%s refunds are late, trying again", len(late))
+    send_refunds(late)
 
 
 def sales(event):
     """What the organizer sold. Fees of the payment company are not included."""
-    payments = Payment.objects.filter(registration__event=event)
-    sold = payments.filter(status=Status.PAID).aggregate(n=Count("id"), sum=Sum("amount"))
-    back = payments.filter(status__in=[Status.REFUNDING, Status.REFUNDED]).aggregate(
-        n=Count("id"), sum=Sum("amount")
+    paid = Payment.objects.filter(order__event=event, status=Status.PAID)
+    back = Refund.objects.filter(payment__order__event=event)
+    received = paid.aggregate(sum=Sum("amount"))["sum"] or 0
+    refunded = back.aggregate(sum=Sum("amount"))["sum"] or 0
+    tickets = event.registrations.filter(status="joined").values(
+        "ticket_type__name", "price"
     )
     return {
         "currency": event.currency,
-        "tickets_sold": sold["n"],
-        "sold_amount": sold["sum"] or 0,
-        "refunds": back["n"],
-        "refunded_amount": back["sum"] or 0,
+        "received_amount": received,
+        "refunded_amount": refunded,
+        "net_amount": received - refunded,
+        "tickets": [
+            {"name": row["ticket_type__name"], "price": row["price"], "valid": row["n"]}
+            for row in tickets.annotate(n=Count("id")).order_by("-price")
+        ],
     }

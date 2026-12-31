@@ -1,0 +1,134 @@
+# For the live server. Read DEPLOY.md first.
+#   docker compose -f docker-compose.prod.yml up --build -d
+name: mitnity-prod
+
+x-backend: &backend
+  image: mitnity-backend-prod
+  user: app
+  env_file:
+    - .env
+  environment: &backend-env
+    DJANGO_DEBUG: "False"
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    NUM_PROXIES: "1" # Caddy
+  restart: unless-stopped
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro,nocopy
+      - media:/srv/media:ro,nocopy
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    command: >
+      sh -c "python backend/manage.py migrate --noinput
+      && python backend/manage.py collectstatic --noinput
+      && exec gunicorn --chdir backend core.wsgi:application
+      --bind 0.0.0.0:8000 --workers 3 --timeout 60 --access-logfile -"
+    volumes:
+      - static:/app/backend/core/staticfiles
+      - media:/app/backend/core/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "backend/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+  celery_worker:
+    <<: *backend
+    command: celery --workdir backend -A core worker --loglevel=info --concurrency 2
+    volumes:
+      - media:/app/backend/core/media
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Exactly one of these may run, otherwise timed work happens twice.
+  celery_beat:
+    <<: *backend
+    command: celery --workdir backend -A core beat --loglevel=info --schedule /app/run/beat
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  db:
+    image: postgres:17.5-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2.9-alpine
+    command: redis-server --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env} --appendonly yes
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backup:
+    image: postgres:17.5-bookworm
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - media:/media:ro,nocopy
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  static:
+  media:
+  caddy_data:
+  caddy_config:

@@ -15,3 +15,4 @@ media/
 staticfiles/
 *.egg-info/
 mitnity_update/
+backups/

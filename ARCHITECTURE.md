@@ -17,6 +17,7 @@
 | `views.py` | Reads the request, calls a service, returns the answer. No rules here |
 | `serializers.py` | Checks input and chooses which fields are shown |
 | `services.py` | **All rules and database changes** |
+| `orders.py` | Only in `events`: the rules for places, orders, tickets and the waiting list |
 | `models.py` | Tables |
 | `tasks.py` | Slow work done in the background |
 | `stripe_api.py` | Only in `payments`: the one file that talks to Stripe |
@@ -27,7 +28,7 @@ A request always goes: `urls -> views -> serializers -> services -> models`.
 
 When one app needs another to do something, it calls that app's `services.py`
 and does not change its tables. Example: `events` calls
-`accounts.services.use_event_slot()`.
+`accounts.services.lock_event_limit()`.
 
 ## Timed work
 
@@ -35,14 +36,35 @@ and does not change its tables. Example: `events` calls
 container starts it and `celery_worker` does it. **Both must run**, otherwise
 there are no reminders and unpaid places are never freed.
 
-## How a paid ticket works
+## How an order works
 
-1. The guest joins. A place is kept for 1 hour (`pending`) and a link is emailed.
-2. `/pay/<code>/` sends the guest to Stripe's page. Card details never reach us.
-3. Stripe calls `/payments/webhook/`. **Only this gives the ticket**, never the
+```
+NEW -> CONFIRMED                   free: the tickets exist now
+NEW -> PAYING -> CONFIRMED         costs money
+NEW -> WAITING -> (one of the two above, when places become free)
+```
+
+1. The guest fills in the form. An **order** is made and a link is emailed.
+   **No place is taken yet**, because anyone can type any email address.
+2. The guest opens the link and presses the button. Now places are taken. An order
+   that costs money keeps them for 40 minutes and goes to Stripe's page.
+   Card details never reach us.
+3. Stripe calls `/payments/webhook/`. **Only this gives paid tickets**, never the
    page the guest sees after paying.
-4. If the place is gone by then, or the guest paid twice, the money goes back.
-5. Cancelling a ticket before the event starts, or the whole event, refunds in full.
+4. If the places are gone by then, or the guest paid twice, the money goes back.
+5. Every ticket has its own QR code and can be cancelled on its own. The price of
+   that ticket is refunded until the event starts.
+
+| Word in the code | Meaning |
+|---|---|
+| `TicketType` | Regular, VIP... with its price and number of places |
+| `Order` | What one person asked for. Its secret `code` is only in the emails |
+| `OrderItem` | "2 x VIP", with the price at that moment |
+| `Registration` | One ticket for one person at the door |
+| `Payment`, `Refund` | Money in, money back |
+
+All of this is in `events/orders.py` and `payments/services.py`. What the
+organizer does is in `events/services.py`.
 
 ## Finding an error
 
@@ -70,6 +92,8 @@ If a feature causes trouble when live, switch it off the same way.
 - Views need login by default. Public ones must say `AllowAny`.
 - Get events only through `events_managed_by(user)`, or `events_open_at_door_to(user)`
   for the guest list and check-in. Never `Event.objects.get(id=...)`.
+- Get public lists only through `events_in_search()`, so that unlisted events stay hidden.
+- Never put an order code, a ticket code or `online_url` in an answer for someone else.
 - Lock the event first (`lock_event`), before guest or payment rows.
 - Never give a ticket or change a payment without a signed Stripe message.
 - List fields one by one in serializers. Never use `fields = "__all__"`.
@@ -77,6 +101,12 @@ If a feature causes trouble when live, switch it off the same way.
 - Never log codes, passwords or tokens.
 - Keep secrets in `.env` only.
 - Once a month run `pip install pip-audit && pip-audit -r backend/requirements.txt`.
+
+## Tests and the live server
+
+- `.github/workflows/tests.yml` runs all tests on GitHub after every push.
+- `DEPLOY.md` explains the live server and the backups.
+- `/health/` says whether the API, the database and Redis work.
 
 ## Parked
 

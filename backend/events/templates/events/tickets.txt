@@ -1,0 +1,10 @@
+{% autoescape off %}Hello {{ order.name }},
+
+You are going to {{ event.title }}.
+
+{% include "events/_details.txt" %}
+{% include "events/_tickets.txt" %}
+View or cancel your tickets:
+{{ link }}
+
+The Mitnity Team{% endautoescape %}

@@ -1,9 +1,7 @@
 from unittest.mock import patch
-
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
-
 from core.urls import feature_urls
 
 
@@ -13,6 +11,14 @@ class FeatureSwitchTests(SimpleTestCase):
             self.assertEqual(feature_urls(), [])
         with override_settings(FEATURES={"events": True, "payments": False}):
             self.assertEqual(len(feature_urls()), 1)
+
+
+class HealthTests(TestCase):
+    def test_health(self):
+        self.assertEqual(self.client.get("/health/").status_code, 200)
+        with patch("core.health.connection.cursor", side_effect=OSError("secret info")):
+            response = self.client.get("/health/")
+        self.assertEqual((response.status_code, response.json()), (503, {"status": "error"}))
 
 
 class ErrorTests(TestCase):

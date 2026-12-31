@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+<p>Hello {{ order.name }},</p>
+<h2>{{ event.title }}</h2>
+{% include "events/_details.html" %}
+<p>You asked for:</p>
+{% include "events/_items.html" %}
+<p>{% if order.waitlist %}The event is full. Use this link to join the waiting list:{% else %}<strong>You do not have a place yet.</strong> Use this link to {% if order.is_paid %}pay{% else %}confirm{% endif %}:{% endif %}</p>
+<p><a href="{{ link }}">{% if order.waitlist %}Join the waiting list{% elif order.is_paid %}Pay for my tickets{% else %}Get my tickets{% endif %}</a></p>
+<p>The link works for 24 hours. If you did not ask for this, ignore this email.</p>
+<p>The Mitnity Team</p>
+</body>
+</html>

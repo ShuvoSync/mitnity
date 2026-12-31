@@ -1,0 +1,3 @@
+{% autoescape off %}{% for item in items %}- {{ item.quantity }} x {{ item.ticket_type.name }}{% if item.unit_price %} ({{ item.unit_price }} {{ event.currency }} each){% endif %}
+{% endfor %}{% if order.is_paid %}Total: {{ order.total }} {{ event.currency }}
+{% endif %}{% endautoescape %}

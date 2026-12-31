@@ -7,7 +7,7 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
-
+from core.health import health
 # Feature name in settings.FEATURES -> its URLs
 FEATURE_URLS = {
     "events": "events.urls",
@@ -24,6 +24,7 @@ def feature_urls():
 
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("admin/", admin.site.urls),
     path("", include("accounts.urls")),
     path("", include("verification.urls")),
@@ -37,5 +38,4 @@ if settings.API_DOCS_ENABLED:
     ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
 handler500 = "core.errors.server_error"

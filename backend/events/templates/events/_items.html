@@ -1,0 +1,2 @@
+<ul>{% for item in items %}<li>{{ item.quantity }} x {{ item.ticket_type.name }}{% if item.unit_price %} ({{ item.unit_price }} {{ event.currency }} each){% endif %}</li>{% endfor %}</ul>
+{% if order.is_paid %}<p><strong>Total:</strong> {{ order.total }} {{ event.currency }}</p>{% endif %}

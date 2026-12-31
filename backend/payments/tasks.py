@@ -4,10 +4,10 @@ from celery import shared_task
 @shared_task(
     autoretry_for=(Exception,), retry_backoff=10, max_retries=3, ignore_result=True
 )
-def refund_payment(payment_id):
+def send_refund(refund_id):
     from payments import services
 
-    services.refund(payment_id)
+    services.refund(refund_id)
 
 
 # Started by the clock, see core/settings/schedule.py

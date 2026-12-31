@@ -112,6 +112,9 @@ class PasswordChangeSerializer(NewPasswordSerializer)
   old_password = CharField(trim_whitespace=False)
   def validate_old_password(value)  [raises ValidationError]
   def validate(attrs)  [raises ValidationError]
+class DeleteAccountSerializer(Serializer)
+  password = CharField(trim_whitespace=False)
+  def validate_password(value)  [raises ValidationError]
 class ForgotPasswordSerializer(ContactSerializer)
 class ResetPasswordSerializer(NewPasswordSerializer)
   reset_token = CharField()
@@ -150,11 +153,13 @@ class UserSerializer(ModelSerializer)
 
 ## backend/accounts/services.py
 # What other apps may ask of accounts. They call these, not the models.
-def use_event_slot(user)  # Count one new event. Returns False if the limit is reached. Call inside a transaction: the row stays locked until it ...
-def release_event_slot(user)  # Give a slot back. Call inside a transaction.
+def lock_event_limit(user)  # How many active events this user may have.
+def count_new_event(user)  # Statistics only. The limit counts active events.
+def uncount_event(user)
+def delete_account(user)  # Remove everything personal and close the account for good.
 
 ## backend/accounts/tests.py
-register verify login; account verify with id in body; register with phone local or international; register rejects bad input; register survives queue outage; unverified login sends new code; login does not reveal accounts; attempt limit blocks even correct code; code expires and works once; resend cooldown then replaces code; hourly limit; password reset; reset hides missing accounts and separates users; change password; email changes only after verification; logout blocks refresh token; quota is read only; admin and docs pages load
+register verify login; account verify with id in body; register with phone local or international; register rejects bad input; register survives queue outage; unverified login sends new code; login does not reveal accounts; attempt limit blocks even correct code; code expires and works once; resend cooldown then replaces code; hourly limit; password reset; reset hides missing accounts and separates users; change password; email changes only after verification; logout blocks refresh token; quota is read only; delete account; admin and docs pages load
 
 ## backend/accounts/urls.py
 def verify_urls(prefix, name, purpose)  # The verify and resend URLs that every code flow needs.
@@ -166,6 +171,7 @@ def verify_urls(prefix, name, purpose)  # The verify and resend URLs that every 
   path('profile/', UserProfileView.as_view(), name='user-profile')
   path('event-quota/', EventQuotaView.as_view(), name='event-quota')
   path('change-password/', ChangePasswordView.as_view(), name='change-password')
+  path('account/delete/', DeleteAccountView.as_view(), name='delete-account')
   *verify_urls('auth/account-verify/', 'account', VerificationPurpose.ACCOUNT_VERIFY)
   path('auth/reset-password/', ForgotPasswordView.as_view(), name='request_password_reset')
   *verify_urls('auth/reset-password/verify/', 'password_reset', VerificationPurpose.FORGOT_PASSWORD)
@@ -181,6 +187,13 @@ DEFAULT_NOTIFICATION_PREFS = {'email': {'event_updates': True, 'promotions': Tru
 ## backend/accounts/utils/validators.py
 def normalize_phone(phone, country='BD')  # Return the phone in international format, or raise ValueError.  [raises ValueError]
 def is_valid_password(password)  # Validate that the password: - Is at least 8 characters long - Contains at least 1 uppercase letter - Contains at leas...  [raises ValidationError]
+
+## backend/accounts/views/delete.py
+class DeleteAccountView(GenericAPIView)  # Asks for the password again, because this cannot be undone.
+  serializer_class = DeleteAccountSerializer
+  permission_classes = [IsAuthenticated]
+  throttle_scope = 'auth'
+  def post(request)  [calls services.delete_account]
 
 ## backend/accounts/views/email_phone.py
 class ChangeContactView(GenericAPIView)  # Send a code to the new contact. The change happens once it is confirmed.

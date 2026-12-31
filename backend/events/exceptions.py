@@ -45,3 +45,19 @@ class TicketNotSentError(EventError):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_detail = "We could not send your ticket. Please try again shortly."
     default_code = "ticket_not_sent"
+
+
+class InvalidOrderError(EventError):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_detail = "This link is not valid or has expired. Please order again."
+    default_code = "invalid_order"
+
+
+class TooManyTicketsError(EventError):
+    default_detail = "One email address can have at most 10 tickets for an event."
+    default_code = "too_many_tickets"
+
+
+class InvalidPriceError(EventError):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_code = "invalid_price"

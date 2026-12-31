@@ -1,13 +1,12 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
-
 from verification.choices import VerificationPurpose
 from verification.views import ConfirmByBodyView, ResendByBodyView
-
 from .views import (
     ChangeEmailView,
     ChangePasswordView,
     ChangePhoneView,
+    DeleteAccountView,
     EventQuotaView,
     ForgotPasswordView,
     LoginView,
@@ -17,7 +16,6 @@ from .views import (
     UserDetailView,
     UserProfileView,
 )
-
 app_name = "accounts"
 
 
@@ -39,6 +37,7 @@ urlpatterns = [
     path("profile/", UserProfileView.as_view(), name="user-profile"),
     path("event-quota/", EventQuotaView.as_view(), name="event-quota"),
     path("change-password/", ChangePasswordView.as_view(), name="change-password"),
+    path("account/delete/", DeleteAccountView.as_view(), name="delete-account"),
     # Account verification
     *verify_urls("auth/account-verify/", "account", VerificationPurpose.ACCOUNT_VERIFY),
     # Password reset: request, verify the code, then confirm with reset_token

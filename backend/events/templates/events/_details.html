@@ -1,0 +1,3 @@
+<p><strong>When:</strong> {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})</p>
+{% if event.venue or event.city %}<p><strong>Where:</strong> {{ event.venue }}{% if event.venue and event.city %}, {% endif %}{{ event.city }}</p>{% endif %}
+{% if tickets or show_link %}{% if event.online_url %}<p><strong>Online:</strong> <a href="{{ event.online_url }}">{{ event.online_url }}</a></p>{% endif %}{% endif %}

@@ -1,16 +1,12 @@
-# Dockerfile for Django backend service
-# This Dockerfile sets up a Django backend service using Gunicorn as the WSGI server.
-# Use official Python image
+# One image for the API, the celery worker and celery beat.
 FROM python:3.13.4-slim-bookworm
 
-# Set environment variables
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-# Set working directory
 WORKDIR /app
 
-# Install system dependencies
+# System packages that some Python packages need
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
@@ -18,18 +14,18 @@ RUN apt-get update \
         postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
 COPY backend/requirements.txt /app/
-RUN pip install --upgrade pip
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy project files
 COPY backend /app/backend/
 
-# Expose port 8000 on the container to the host machine
-EXPOSE 8000
-# Collect static files for production
-RUN DJANGO_SECRET_KEY=build-only python backend/manage.py collectstatic --noinput
+# Production runs as this user instead of root (see docker-compose.prod.yml).
+# It may write only to these folders.
+RUN useradd --system --uid 10001 app \
+    && mkdir -p /app/backend/core/media /app/backend/core/staticfiles /app/run \
+    && chown -R app /app/backend/core/media /app/backend/core/staticfiles /app/run
 
-# CMD ["gunicorn", "backend.wsgi:application", "--bind", "0.0.0.0:8000"]
-CMD ["python", "backend/manage.py", "runserver", "0.0.0.0:8000"]
+EXPOSE 8000
+
+# docker-compose.yml replaces this with Django's own server for development.
+CMD ["gunicorn", "--chdir", "backend", "core.wsgi:application", "--bind", "0.0.0.0:8000"]

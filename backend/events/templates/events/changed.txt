@@ -1,10 +1,9 @@
-{% autoescape off %}Hello {{ registration.name }},
+{% autoescape off %}Hello {{ order.name }},
 
 The organizer changed the details of {{ event.title }}. It is now:
 
-When: {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})
-{% if event.venue %}Where: {{ event.venue }}
-{% endif %}
-Your ticket is still valid.
+{% include "events/_details.txt" with show_link=True %}
+Your tickets are still valid. View or cancel them:
+{{ link }}
 
 The Mitnity Team{% endautoescape %}

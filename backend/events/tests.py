@@ -12,9 +12,9 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 from accounts.models import EventQuota, User
-from events import services
+from events import orders, services
 from events.exceptions import EventFullError, EventLimitError
-from events.models import Event, Registration
+from events.models import Event, Order, Registration, TicketType
 
 
 def make_user(email="owner@b.com", **extra):
@@ -31,6 +31,9 @@ def event_data(**extra):
 class EventBase(TestCase):
     def setUp(self):
         cache.clear()
+        throttle = patch("rest_framework.throttling.ScopedRateThrottle.allow_request", return_value=True)
+        self.throttle = throttle.start()
+        self.addCleanup(patch.stopall)
         current_app.conf.task_always_eager = True
         self.addCleanup(setattr, current_app.conf, "task_always_eager", False)
         self.owner = make_user()
@@ -44,8 +47,29 @@ class EventBase(TestCase):
         event = Event.objects.get(id=response.data["id"])
         return services.publish(event) if publish else event
 
-    def join(self, event, email="guest@b.com", name="Sara"):
-        return self.guest.post(f"/e/{event.slug}/join/", {"name": name, "email": email}, format="json")
+    def order(self, event, email="guest@b.com", name="Sara", waitlist=False, **data):
+        """Fill in the form. Only sends an email."""
+        url = f"/e/{event.slug}/{'waitlist' if waitlist else 'join'}/"
+        return self.guest.post(url, {"name": name, "email": email, **data}, format="json")
+
+    def code(self, email="guest@b.com"):
+        return Order.objects.filter(email=email).latest("created_at").code
+
+    def confirm(self, email="guest@b.com", **data):
+        """Use the link in the email."""
+        return self.guest.post(f"/orders/{self.code(email)}/confirm/", data, format="json")
+
+    def join(self, event, email="guest@b.com", name="Sara", **data):
+        response = self.order(event, email, name, **data)
+        return self.confirm(email) if response.status_code == 202 else response
+
+    def add_type(self, event, name, **data):
+        response = self.client.post(f"/events/{event.id}/ticket-types/", {"name": name, **data}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data["id"]
+
+    def status(self, email="guest@b.com"):
+        return Order.objects.filter(email=email).latest("created_at").status
 
     def check_in(self, event, code):
         return self.client.post(f"/events/{event.id}/check-in/", {"ticket_code": code}, format="json")
@@ -57,14 +81,18 @@ class EventTests(EventBase):
         self.assertEqual(self.guest.get(f"/e/{event.slug}/").status_code, 404)
         self.assertEqual(self.client.post(f"/events/{event.id}/publish/").status_code, 200)
         self.assertEqual(self.guest.get(f"/e/{event.slug}/").data["title"], "Music Night")
-        response = self.join(event)
+        response = self.order(event)
         self.assertEqual(response.status_code, 202)
+        # Typing an email address takes no place and gives no ticket.
+        self.assertEqual(Registration.objects.count(), 0)
+        self.assertNotIn(self.code(), str(response.data))
+        self.assertIn(self.code(), mail.outbox[0].body)
+        self.assertEqual(self.confirm().data["status"], "confirmed")
         code = Registration.objects.get().ticket_code
-        self.assertNotIn(code, str(response.data))
-        message = mail.outbox[0]
+        message = mail.outbox[1]
         self.assertIn(code, message.body)
         self.assertIn("Dhaka's Hall", message.body)
-        self.assertEqual(message.attachments[0][0], "ticket.png")
+        self.assertEqual(message.attachments[0][0], "ticket-1.png")
         self.assertTrue(message.attachments[0][1].startswith(b"\x89PNG"))
         self.assertEqual(self.guest.get(f"/tickets/{code}/").data["name"], "Sara")
         guests = self.client.get(f"/events/{event.id}/guests/")
@@ -103,13 +131,22 @@ class EventTests(EventBase):
         response = self.check_in(second, Registration.objects.get().ticket_code)
         self.assertEqual((response.status_code, response.data["code"]), (404, "invalid_ticket"))
 
-    def test_event_limit_and_deleting_a_draft(self):
+    def test_limit_counts_only_active_events(self):
         drafts = [self.create(publish=False) for _ in range(3)]
         response = self.client.post("/events/", event_data(), format="json")
         self.assertEqual((response.status_code, response.data["code"]), (403, "event_limit"))
         self.assertEqual(self.client.delete(f"/events/{drafts[0].id}/").status_code, 204)
         event = self.create()
         self.assertEqual(self.client.delete(f"/events/{event.id}/").status_code, 409)
+        # A cancelled and an ended event do not count any more.
+        self.client.post(f"/events/{event.id}/cancel/")
+        ended = self.create()
+        past = timezone.now() - timedelta(days=1)
+        Event.objects.filter(id=ended.id).update(starts_at=past - timedelta(hours=1), ends_at=past)
+        self.create()
+        # An ended event cannot be moved to the future to get around the limit.
+        response = self.client.patch(f"/events/{ended.id}/", event_data(), format="json")
+        self.assertEqual(response.status_code, 409)
 
     def test_validation_and_protected_fields(self):
         start = timezone.now()
@@ -119,20 +156,34 @@ class EventTests(EventBase):
             {"timezone": "Mars/Base"},
             {"capacity": 0},
             {"title": ""},
+            {"category": "nonsense"},
+            {"online_url": "javascript:alert(1)"},
         ):
             response = self.client.post("/events/", event_data(**bad), format="json")
             self.assertEqual(response.status_code, 400, bad)
         event = self.create(publish=False, title="Line\nBreak", status="published")
         self.assertEqual((event.title, event.status), ("Line Break", "draft"))
 
-    def test_capacity_and_joining_twice(self):
+    def test_capacity_and_asking_twice(self):
         event = self.create(capacity=1)
-        first, repeat = self.join(event), self.join(event, email="GUEST@b.com")
+        first, repeat = self.order(event), self.order(event, email="GUEST@b.com")
         self.assertEqual((first.status_code, first.data), (repeat.status_code, repeat.data))
-        self.assertEqual((Registration.objects.count(), len(mail.outbox)), (1, 1))
-        full = self.join(event, email="late@b.com")
-        self.assertEqual((full.status_code, full.data["code"]), (409, "event_full"))
-        self.join(self.create(), email="x@b.com")
+        self.assertEqual((Order.objects.count(), len(mail.outbox)), (1, 1))
+        # Not confirmed yet, so someone else can still take the place.
+        self.assertEqual(self.join(event, "fast@b.com").data["status"], "confirmed")
+        late = self.confirm()
+        self.assertEqual((late.status_code, late.data["code"]), (409, "event_full"))
+        self.assertEqual(self.order(event, email="x@b.com").data["code"], "event_full")
+        self.assertEqual(self.confirm("fast@b.com").status_code, 200)
+        self.assertEqual(Registration.objects.count(), 1)
+
+    def test_old_requests_are_deleted(self):
+        event = self.create()
+        self.order(event)
+        Order.objects.update(requested_at=timezone.now() - timedelta(hours=25))
+        self.assertEqual(self.confirm().status_code, 404)
+        orders.update_places()
+        self.assertEqual(Order.objects.count(), 0)
 
     def test_cannot_lower_capacity_below_guests(self):
         event = self.create()
@@ -148,8 +199,9 @@ class EventTests(EventBase):
         old = Registration.objects.get().ticket_code
         self.assertEqual(self.guest.post(f"/tickets/{old}/cancel/").status_code, 200)
         self.assertEqual(self.check_in(event, old).status_code, 404)
-        self.assertEqual(self.join(event).status_code, 202)
-        new = Registration.objects.get().ticket_code
+        self.assertEqual(self.confirm().status_code, 404)
+        self.assertEqual(self.join(event).data["status"], "confirmed")
+        new = Registration.objects.get(status="joined").ticket_code
         self.assertNotEqual(old, new)
         self.assertIn(new, mail.outbox[-1].body)
 
@@ -158,19 +210,20 @@ class EventTests(EventBase):
         self.join(event)
         self.assertEqual(self.client.post(f"/events/{event.id}/cancel/").status_code, 200)
         self.assertEqual(mail.outbox[-1].subject, "Cancelled: Music Night")
-        self.assertEqual(self.join(event, "x@b.com").data["code"], "event_closed")
+        self.assertEqual(self.order(event, "x@b.com").data["code"], "event_closed")
         self.assertEqual(self.check_in(event, Registration.objects.get().ticket_code).status_code, 409)
 
     def test_join_can_be_retried_when_email_queue_is_down(self):
         event = self.create()
-        with patch("events.services.send_ticket_email.delay", side_effect=OSError):
-            self.assertEqual(self.join(event).status_code, 503)
-        self.assertEqual(self.join(event).status_code, 202)
+        with patch("events.orders.queue_task", return_value=False):
+            self.assertEqual(self.order(event).status_code, 503)
+        self.assertEqual(self.order(event).status_code, 202)
         self.assertEqual(len(mail.outbox), 1)
 
     def test_join_is_rate_limited(self):
         event = self.create()
-        codes = [self.join(event, f"g{i}@b.com").status_code for i in range(11)]
+        patch.stopall()
+        codes = [self.order(event, f"g{i}@b.com").status_code for i in range(11)]
         self.assertEqual(codes, [202] * 10 + [429])
 
     def test_cover_image_is_checked(self):
@@ -186,6 +239,156 @@ class EventTests(EventBase):
             response = upload("../my name.png", png.getvalue())
         self.assertEqual(response.status_code, 201, response.data)
         self.assertNotIn("my", response.data["cover_image"].rsplit("/", 1)[-1])
+
+
+class TicketTypeTests(EventBase):
+    def test_group_order_with_two_types(self):
+        event = self.create(capacity=10)
+        vip = self.add_type(event, "VIP", places=2)
+        regular = str(event.ticket_types.get(name="Regular").id)
+        self.assertEqual(self.order(event).data["code"], "choose_ticket_type")
+        items = [{"ticket_type": regular, "quantity": 3}, {"ticket_type": vip, "quantity": 2}]
+        done = self.join(event, items=items)
+        self.assertEqual((done.data["status"], len(done.data["tickets"])), ("confirmed", 5))
+        self.assertEqual(len(mail.outbox[-1].attachments), 5)
+        page = self.guest.get(f"/e/{event.slug}/").data["ticket_types"]
+        self.assertEqual({k["name"]: k["sold_out"] for k in page}, {"Regular": False, "VIP": True})
+        full = self.order(event, "x@b.com", items=[{"ticket_type": vip, "quantity": 1}])
+        self.assertEqual(full.data["code"], "event_full")
+        # Each ticket is checked in and cancelled on its own.
+        codes = [ticket["ticket_code"] for ticket in done.data["tickets"]]
+        self.assertEqual(self.check_in(event, codes[0]).status_code, 200)
+        self.assertEqual(self.guest.post(f"/tickets/{codes[1]}/cancel/").status_code, 200)
+        self.assertEqual(self.status(), "confirmed")
+        # The whole order cannot be cancelled once someone is inside.
+        self.assertEqual(self.guest.post(f"/orders/{self.code()}/cancel/").data["code"], "already_checked_in")
+
+    def test_one_email_can_have_ten_tickets(self):
+        event = self.create()
+        kind = str(event.ticket_types.get().id)
+        many = lambda n: [{"ticket_type": kind, "quantity": n}]
+        self.assertEqual(self.order(event, items=many(11)).status_code, 400)
+        self.assertEqual(self.order(event, items=many(6) * 2).data["code"], "too_many_tickets")
+        self.assertEqual(self.join(event, items=many(8)).status_code, 200)
+        self.assertEqual(self.join(event, items=many(3)).data["code"], "too_many_tickets")
+        self.assertEqual(self.join(event, items=many(2)).status_code, 200)
+
+    def test_types_of_other_events_and_closed_sales_are_refused(self):
+        event, other = self.create(), self.create()
+        foreign = str(other.ticket_types.get().id)
+        items = [{"ticket_type": foreign, "quantity": 1}]
+        self.assertEqual(self.order(event, items=items).data["code"], "event_closed")
+        self.assertEqual(self.client.get(f"/events/{event.id}/ticket-types/{foreign}/").status_code, 404)
+        self.order(event)
+        TicketType.objects.update(sales_end=timezone.now())
+        self.assertEqual(self.order(event, "x@b.com").data["code"], "event_closed")
+        self.assertEqual(self.confirm().data["code"], "event_closed")
+        TicketType.objects.update(sales_end=None, sales_start=timezone.now() + timedelta(days=1))
+        self.assertFalse(self.guest.get(f"/e/{event.slug}/").data["ticket_types"][0]["on_sale"])
+
+    def test_organizer_edits_types(self):
+        event = self.create()
+        url = f"/events/{event.id}/ticket-types/"
+        self.join(event)
+        used = f"{url}{event.ticket_types.get().id}/"
+        self.assertEqual(self.client.delete(used).status_code, 409)
+        vip = f"{url}{self.add_type(event, 'VIP')}/"
+        self.assertEqual(self.client.delete(used).status_code, 409)
+        self.assertEqual(self.client.delete(vip).status_code, 204)
+        self.assertEqual(self.client.post(url, {"name": "Regular"}, format="json").status_code, 409)
+        self.assertEqual(self.client.patch(used, {"places": 0}, format="json").status_code, 409)
+        self.assertEqual(self.client.patch(used, {"places": 1}, format="json").status_code, 200)
+        now = timezone.now()
+        wrong = {"sales_start": now, "sales_end": now - timedelta(days=1)}
+        self.assertEqual(self.client.patch(used, wrong, format="json").status_code, 400)
+        # Paid types need the payments feature.
+        with self.settings(FEATURES={"events": True, "payments": False}):
+            self.assertEqual(self.client.post(url, {"name": "Paid", "price": "50"}, format="json").status_code, 400)
+        other = APIClient()
+        other.force_authenticate(make_user("other@b.com"))
+        for response in (other.get(url), other.post(url, {"name": "X"}, format="json"), other.delete(used), other.get(f"/events/{event.id}/orders/")):
+            self.assertEqual(response.status_code, 404)
+
+
+class DiscoverTests(EventBase):
+    def titles(self, query=""):
+        response = self.guest.get(f"/discover/{query}")
+        self.assertEqual(response.status_code, 200, response.data)
+        return [event["title"] for event in response.data["results"]]
+
+    def test_only_public_published_future_events(self):
+        self.create(title="Secret")
+        self.create(title="Draft", publish=False, visibility="public")
+        shown = self.create(title="Shown", visibility="public", online_url="https://meet.example/abc")
+        self.assertEqual(self.titles(), ["Shown"])
+        self.assertNotIn("meet.example", str(self.guest.get("/discover/").data))
+        self.assertNotIn("meet.example", str(self.guest.get(f"/e/{shown.slug}/").data))
+        past = timezone.now() - timedelta(days=1)
+        Event.objects.update(starts_at=past - timedelta(hours=1), ends_at=past)
+        self.assertEqual(self.titles(), [])
+
+    def test_search_and_filters(self):
+        public = {"visibility": "public"}
+        self.create(title="Jazz Night", category="music", city="Dubai", **public)
+        self.create(title="Code Day", category="tech", city="Dhaka", format="online", **public)
+        for query, expected in {
+            "?search=night+dubai": ["Jazz Night"],
+            "?search=night+dhaka": [],
+            "?category=tech": ["Code Day"],
+            "?city=dubai": ["Jazz Night"],
+            "?format=online&free=true": ["Code Day"],
+            "?free=false": [],
+            "?starts_after=2099-01-01T00:00:00Z": [],
+            "?starts_before=2099-01-01T00:00:00%2B04:00&category=music": ["Jazz Night"],
+        }.items():
+            self.assertEqual(self.titles(query), expected, query)
+        for bad in ("tomorrow", "2027-99-99T00:00:00Z"):
+            self.assertEqual(self.guest.get(f"/discover/?starts_after={bad}").status_code, 400)
+
+    def test_online_link_is_only_for_ticket_holders(self):
+        event = self.create(format="online", online_url="https://meet.example/abc")
+        self.order(event)
+        self.assertNotIn("meet.example", mail.outbox[-1].body)
+        self.confirm()
+        self.assertIn("meet.example", mail.outbox[-1].body)
+        code = Registration.objects.get().ticket_code
+        self.assertIn("meet.example", self.guest.get(f"/tickets/{code}/").data["online_url"])
+        self.guest.post(f"/tickets/{code}/cancel/")
+        self.assertEqual(self.guest.get(f"/tickets/{code}/").data["online_url"], "")
+
+
+class OrderPageTests(EventBase):
+    def test_opening_the_page_changes_nothing_but_the_button_does(self):
+        event = self.create(title="<b>Party</b>", capacity=1)
+        self.order(event)
+        url = f"/go/{self.code()}/"
+        page = self.guest.get(url)
+        self.assertContains(page, "Get my tickets")
+        self.assertContains(page, "&lt;b&gt;Party")
+        self.assertEqual(self.status(), "new")
+        self.assertRedirects(self.guest.post(url, {"action": "confirm"}), url, 303)
+        self.assertContains(self.guest.get(url), Registration.objects.get().ticket_code)
+        self.guest.post(url, {"action": "cancel"})
+        self.assertEqual(self.status(), "cancelled")
+        self.assertContains(self.guest.get(url), "This order is cancelled")
+        self.assertContains(self.guest.get("/go/wrong/"), "not valid", status_code=404)
+
+    def test_only_the_buttons_are_limited(self):
+        patch.stopall()
+        url = "/go/wrong/"
+        self.assertEqual({self.guest.get(url).status_code for _ in range(12)}, {404})
+        codes = [self.guest.post(url, {"action": "confirm"}).status_code for _ in range(11)]
+        self.assertEqual(codes, [404] * 10 + [429])
+
+    def test_page_offers_the_waiting_list_when_full(self):
+        event = self.create(capacity=1)
+        self.order(event)
+        self.join(event, "fast@b.com")
+        url = f"/go/{self.code()}/"
+        full = self.guest.post(url, {"action": "confirm"})
+        self.assertContains(full, "Join the waiting list", status_code=409)
+        self.guest.post(url, {"action": "waitlist"})
+        self.assertEqual(self.status(), "waiting")
 
 
 class DoorTests(EventBase):
@@ -250,15 +453,15 @@ class DoorTests(EventBase):
     def test_reminder_is_sent_once_one_day_before(self):
         event = self.create()
         self.join(event)
-        services.send_reminders()
-        self.assertEqual(len(mail.outbox), 1)
+        orders.send_reminders()
+        self.assertEqual(len(mail.outbox), 2)
         start = timezone.now() + timedelta(hours=20)
         Event.objects.update(starts_at=start, ends_at=start + timedelta(hours=2))
-        Registration.objects.update(ticket_sent_at=timezone.now() - timedelta(days=3))
+        Order.objects.update(confirmed_at=timezone.now() - timedelta(days=3))
         self.join(event, "late@b.com")
-        services.send_reminders()
-        services.send_reminders()
-        self.assertEqual([m.subject for m in mail.outbox[2:]], ["Reminder: Music Night"])
+        orders.send_reminders()
+        orders.send_reminders()
+        self.assertEqual([m.subject for m in mail.outbox[4:]], ["Reminder: Music Night"])
         self.assertEqual(mail.outbox[-1].to, ["guest@b.com"])
 
     def test_guests_hear_about_important_changes_only(self):
@@ -266,62 +469,67 @@ class DoorTests(EventBase):
         self.join(event)
         url = f"/events/{event.id}/"
         self.client.patch(url, {"description": "New", "venue": "Hall A"}, format="json")
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 2)
         self.client.patch(url, {"venue": "Hall B"}, format="json")
         self.assertEqual(mail.outbox[-1].subject, "New details: Music Night")
         self.assertIn("Hall B", mail.outbox[-1].body)
 
 
 class WaitlistTests(EventBase):
-    def wait(self, event, email):
-        return self.guest.post(f"/e/{event.slug}/waitlist/", {"name": "W", "email": email}, format="json")
-
-    def status(self, email):
-        return Registration.objects.get(email=email).status
+    def wait(self, event, email, **data):
+        response = self.order(event, email, waitlist=True, **data)
+        return self.confirm(email) if response.status_code == 202 else response
 
     def test_next_in_line_gets_the_free_place(self):
         event = self.create(capacity=1)
         self.assertEqual(self.wait(event, "w1@b.com").data["code"], "event_not_full")
         self.join(event)
         for email in ("w1@b.com", "w2@b.com"):
-            self.assertEqual(self.wait(event, email).status_code, 202)
-        # Someone who has a ticket gets the same answer and keeps the ticket.
-        self.assertEqual(self.wait(event, "guest@b.com").status_code, 202)
-        self.assertEqual(self.status("guest@b.com"), "joined")
-        code = Registration.objects.get(email="guest@b.com").ticket_code
-        self.guest.post(f"/tickets/{code}/cancel/")
-        self.assertEqual((self.status("w1@b.com"), self.status("w2@b.com")), ("joined", "waiting"))
-        self.assertEqual((mail.outbox[-1].to, mail.outbox[-1].subject), (["w1@b.com"], "Your ticket: Music Night"))
+            self.assertEqual(self.wait(event, email).data["status"], "waiting")
+        self.guest.post(f"/orders/{self.code()}/cancel/")
+        self.assertEqual((self.status("w1@b.com"), self.status("w2@b.com")), ("confirmed", "waiting"))
+        self.assertEqual((mail.outbox[-1].to, mail.outbox[-1].subject), (["w1@b.com"], "Your tickets: Music Night"))
+        listed = self.client.get(f"/events/{event.id}/orders/?status=waiting").data
+        self.assertEqual([o["email"] for o in listed["results"]], ["w2@b.com"])
+        self.assertNotIn(self.code("w2@b.com"), str(listed))
+
+    def test_unproven_email_is_not_on_the_list(self):
+        event = self.create(capacity=1)
+        self.join(event)
+        self.order(event, "fake@b.com", waitlist=True)
+        self.guest.post(f"/orders/{self.code()}/cancel/")
+        self.assertEqual(self.status("fake@b.com"), "new")
 
     def test_more_capacity_helps_the_list_and_nobody_can_jump_it(self):
         event = self.create(capacity=1)
         self.join(event)
         self.wait(event, "w1@b.com")
         Event.objects.update(capacity=2)
-        self.assertEqual(self.join(event, "new@b.com").data["code"], "event_full")
+        self.assertEqual(self.order(event, "new@b.com").data["code"], "event_full")
         self.client.patch(f"/events/{event.id}/", {"capacity": 3}, format="json")
-        self.assertEqual(self.status("w1@b.com"), "joined")
-        self.assertEqual(self.join(event, "new@b.com").status_code, 202)
+        self.assertEqual(self.status("w1@b.com"), "confirmed")
+        self.assertEqual(self.join(event, "new@b.com").status_code, 200)
 
-    def test_waiting_guest_cannot_check_in_and_can_leave(self):
+    def test_group_that_does_not_fit_does_not_block_others(self):
+        event = self.create(capacity=2)
+        kind = str(event.ticket_types.get().id)
+        two = [{"ticket_type": kind, "quantity": 2}]
+        self.join(event, items=two)
+        self.wait(event, "group@b.com", items=two)
+        self.wait(event, "single@b.com")
+        code = Registration.objects.first().ticket_code
+        self.guest.post(f"/tickets/{code}/cancel/")
+        self.assertEqual((self.status("group@b.com"), self.status("single@b.com")), ("waiting", "confirmed"))
+
+    def test_tickets_are_sent_later_when_the_queue_was_down(self):
         event = self.create(capacity=1)
         self.join(event)
         self.wait(event, "w1@b.com")
-        code = Registration.objects.get(email="w1@b.com").ticket_code
-        self.assertIn(code, mail.outbox[-1].body)
-        self.assertEqual(self.check_in(event, code).status_code, 404)
-        self.assertEqual(self.guest.post(f"/tickets/{code}/cancel/").status_code, 200)
-        self.assertEqual(self.status("w1@b.com"), "cancelled")
-
-    def test_ticket_is_sent_later_when_the_queue_was_down(self):
-        event = self.create(capacity=1)
-        self.join(event)
-        self.wait(event, "w1@b.com")
-        with patch("events.services.queue_task", return_value=False):
-            services.cancel_registration(Registration.objects.get(email="guest@b.com").ticket_code)
+        with patch("events.orders.queue_task", return_value=False):
+            orders.cancel_order(self.code())
         sent = len(mail.outbox)
-        services.update_places()
-        services.update_places()
+        orders.update_places()
+        orders.update_places()
         self.assertEqual(len(mail.outbox), sent + 1)
         self.assertEqual(mail.outbox[-1].to, ["w1@b.com"])
 
@@ -342,9 +550,18 @@ class SameMomentTests(TransactionTestCase):
 
     def test_last_place_is_given_once(self):
         event = services.publish(services.create_event(make_user(), **event_data(capacity=1)))
-        with patch("events.services.queue_task", return_value=True):
-            results = self.run_parallel(lambda i: services.join(event, name="G", email=f"g{i}@b.com"))
+        with patch("events.orders.queue_task", return_value=True):
+            codes = [orders.place_order(event, name="G", email=f"g{i}@b.com").code for i in range(6)]
+            results = self.run_parallel(lambda i: orders.confirm_order(codes[i]))
         self.assertEqual(results, ["ok"] + ["refused"] * 5)
+        self.assertEqual(Registration.objects.count(), 1)
+
+    def test_using_the_link_many_times_gives_one_ticket(self):
+        event = services.publish(services.create_event(make_user(), **event_data()))
+        with patch("events.orders.queue_task", return_value=True):
+            code = orders.place_order(event, name="G", email="g@b.com").code
+            self.run_parallel(lambda i: orders.confirm_order(code))
+        self.assertEqual(Registration.objects.count(), 1)
 
     def test_event_limit_holds(self):
         owner = make_user()

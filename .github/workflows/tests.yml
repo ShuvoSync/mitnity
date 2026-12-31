@@ -1,0 +1,55 @@
+# Runs all tests on every push and pull request.
+# GitHub shows a red cross next to the commit if something is broken.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.5-bookworm
+        env:
+          POSTGRES_DB: mitnity
+          POSTGRES_USER: mitnity
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mitnity" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7.2.9-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      DJANGO_DEBUG: "True"
+      POSTGRES_DB: mitnity
+      POSTGRES_USER: mitnity
+      POSTGRES_PASSWORD: test
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: localhost
+      REDIS_PASSWORD: ""
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Does the project start?
+        run: python backend/manage.py check
+      - name: Are all migrations in Git?
+        run: python backend/manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: python backend/manage.py test accounts events payments core

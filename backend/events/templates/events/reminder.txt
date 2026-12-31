@@ -1,13 +1,10 @@
-{% autoescape off %}Hello {{ registration.name }},
+{% autoescape off %}Hello {{ order.name }},
 
 {{ event.title }} starts soon.
 
-When: {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})
-{% if event.venue %}Where: {{ event.venue }}
-{% endif %}
-Show the attached QR code at the entrance. Your ticket code is:
-{{ registration.ticket_code }}
-
-If you cannot come, please cancel so that someone else can.
+{% include "events/_details.txt" %}
+{% include "events/_tickets.txt" %}
+If you cannot come, please cancel so that someone else can:
+{{ link }}
 
 The Mitnity Team{% endautoescape %}

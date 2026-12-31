@@ -1,5 +1,5 @@
-{% autoescape off %}Hello {{ registration.name }},
+{% autoescape off %}Hello {{ order.name }},
 
-The organizer has cancelled {{ event.title }}, planned for {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }}). Your ticket is no longer valid.{% if event.is_paid %} If you paid, you will get your money back in full.{% endif %}
+The organizer has cancelled {{ event.title }}, planned for {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }}). Your tickets are no longer valid.{% if order.is_paid %} If you paid, you will get your money back in full.{% endif %}
 
 The Mitnity Team{% endautoescape %}

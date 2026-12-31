@@ -1,5 +1,4 @@
 from rest_framework import serializers
-
 from accounts.serializers.fields import ContactSerializer
 from accounts.utils.validators import is_valid_password
 
@@ -31,6 +30,15 @@ class PasswordChangeSerializer(NewPasswordSerializer):
                 "New password must be different from old password."
             )
         return attrs
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("The password is incorrect.")
+        return value
 
 
 class ForgotPasswordSerializer(ContactSerializer):

@@ -1,16 +1,13 @@
 import re
 from datetime import timedelta
 from unittest.mock import patch
-
 from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
-
 from accounts.models import User
 from verification.models import Verification
-
 PASSWORD = "Passw0rd!"
 NEW_PASSWORD = "Newpass1!"
 
@@ -20,7 +17,6 @@ class AuthFlowTests(TestCase):
     def setUp(self):
         cache.clear()
         from celery import current_app
-
         current_app.conf.task_always_eager = True
         self.addCleanup(setattr, current_app.conf, "task_always_eager", False)
         self.client = APIClient()
@@ -47,8 +43,8 @@ class AuthFlowTests(TestCase):
 
     def register(self, **contact):
         return self.post("/register/", password=PASSWORD, re_password=PASSWORD, **contact)
-
     # Registration and login
+
     def test_register_verify_login(self):
         response = self.register(email="A@B.com")
         self.assertEqual(response.status_code, 201)
@@ -102,8 +98,8 @@ class AuthFlowTests(TestCase):
         wrong = self.login(password="Wrong123!")
         missing = self.login(email="no@b.com")
         self.assertEqual((wrong.status_code, wrong.data), (missing.status_code, missing.data))
-
     # Codes
+
     def test_attempt_limit_blocks_even_correct_code(self):
         vid = self.register(email="a@b.com").data["verification"]["id"]
         for _ in range(5):
@@ -136,8 +132,8 @@ class AuthFlowTests(TestCase):
         self.make_user()
         codes = [self.post("/auth/reset-password/", email="a@b.com").status_code for _ in range(6)]
         self.assertEqual(codes, [200] * 5 + [429])
-
     # Passwords
+
     def test_password_reset(self):
         self.make_user()
         old_refresh = self.login().data["refresh"]
@@ -171,8 +167,8 @@ class AuthFlowTests(TestCase):
         good = self.client.put("/change-password/", {**body, "old_password": PASSWORD}, format="json")
         self.assertEqual(good.status_code, 200)
         self.assertEqual(self.login(password=NEW_PASSWORD).status_code, 200)
-
     # Account
+
     def test_email_changes_only_after_verification(self):
         user = self.make_user()
         self.login()
@@ -199,6 +195,30 @@ class AuthFlowTests(TestCase):
         self.assertEqual(self.client.get("/event-quota/").data["standard_event_limit"], 3)
         response = self.client.patch("/event-quota/", {"standard_event_limit": 999}, format="json")
         self.assertEqual(response.status_code, 405)
+
+    def test_delete_account(self):
+        from events.models import Event
+        from events.tests import event_data
+
+        user = self.make_user()
+        refresh = self.login().data["refresh"]
+        self.client.patch("/profile/", {"first_name": "Sara"}, format="json")
+        self.post("/events/", **event_data())
+        self.assertEqual(self.post("/account/delete/", password="Wrong123!").status_code, 400)
+        Event.objects.update(status="published")
+        response = self.post("/account/delete/", password=PASSWORD)
+        self.assertEqual((response.status_code, response.data["code"]), (409, "active_events"))
+        past = timezone.now() - timedelta(days=1)
+        Event.objects.update(starts_at=past - timedelta(hours=1), ends_at=past)
+        self.assertEqual(self.post("/account/delete/", password=PASSWORD).status_code, 200)
+        self.assertEqual(self.client.get("/user-details/").status_code, 401)
+        self.client.credentials()
+        self.assertEqual(self.post("/token/refresh/", refresh=refresh).status_code, 401)
+        self.assertEqual(self.login().status_code, 401)
+        user = User.objects.get()
+        self.assertEqual((user.email, user.is_active, hasattr(user, "profile")), (None, False, False))
+        self.assertEqual(Event.objects.get().owner_id, user.pk)
+        self.assertEqual(self.register(email="a@b.com").status_code, 201)
 
     def test_admin_and_docs_pages_load(self):
         admin = User.objects.create_superuser(email="root@b.com", password=PASSWORD)
