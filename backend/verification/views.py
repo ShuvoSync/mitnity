@@ -5,14 +5,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from verification import services
 from verification.choices import VerificationPurpose
-from verification.models import Verification
-from verification.serializers import (
-    CodeSerializer,
-    EmptySerializer,
-    VerificationCodeSerializer,
-    VerificationIdSerializer,
-    VerificationSerializer,
-)
+from verification.serializers import CodeSerializer, VerificationIdSerializer
 
 
 def tokens_for(user):
@@ -38,21 +31,26 @@ def sent_response(verification, code_sent, message="Verification code sent."):
     )
 
 
-class ConfirmMixin:
-    """`purposes` limits which verifications a URL accepts (None means any)."""
+class CodeView(generics.GenericAPIView):
+    """Base for the two views below. The URL sets `purpose`, so that a code
+    from one flow never works in another."""
 
-    purposes = None
+    purpose = None
     permission_classes = [AllowAny]
     throttle_scope = "auth"
 
-    def get_actor(self):
-        user = self.request.user
-        return user if user.is_authenticated else None
+    def read(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = request.user if request.user.is_authenticated else None
+        return {**serializer.validated_data, "purpose": self.purpose, "actor": user}
 
-    def confirm(self, verification_id, code):
-        verification = services.confirm(
-            verification_id, code, purposes=self.purposes, actor=self.get_actor()
-        )
+
+class ConfirmCodeView(CodeView):
+    serializer_class = CodeSerializer
+
+    def post(self, request):
+        verification = services.confirm(**self.read(request))
         data = {
             "message": "Verified successfully.",
             "verification_id": verification.id,
@@ -65,52 +63,9 @@ class ConfirmMixin:
             data["reset_token"] = services.make_reset_token(verification)
         return Response(data)
 
-    def resend(self, verification_id):
-        return sent_response(
-            *services.resend(
-                verification_id, purposes=self.purposes, actor=self.get_actor()
-            )
-        )
 
-
-# URLs with the verification ID in the path
-class VerifyCodeView(ConfirmMixin, generics.GenericAPIView):
-    serializer_class = CodeSerializer
-
-    def post(self, request, verification_id):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        return self.confirm(verification_id, serializer.validated_data["code"])
-
-
-class ResendVerificationView(ConfirmMixin, generics.GenericAPIView):
-    serializer_class = EmptySerializer
-
-    def post(self, request, verification_id):
-        return self.resend(verification_id)
-
-
-class VerificationStatusView(generics.RetrieveAPIView):
-    permission_classes = [AllowAny]
-    serializer_class = VerificationSerializer
-    queryset = Verification.objects.all()
-    lookup_url_kwarg = "verification_id"
-
-
-# URLs with the verification ID in the request body
-class ConfirmByBodyView(ConfirmMixin, generics.GenericAPIView):
-    serializer_class = VerificationCodeSerializer
-
-    def post(self, request):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        return self.confirm(**serializer.validated_data)
-
-
-class ResendByBodyView(ConfirmMixin, generics.GenericAPIView):
+class ResendCodeView(CodeView):
     serializer_class = VerificationIdSerializer
 
     def post(self, request):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        return self.resend(serializer.validated_data["verification_id"])
+        return sent_response(*services.resend(**self.read(request)))

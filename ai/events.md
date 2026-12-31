@@ -163,6 +163,7 @@ class Registration(Model)  # One ticket. It exists only after the order is confi
 Status = Order.Status
 Ticket = Registration.Status
 MAX_TICKETS = 10
+MAX_PAYMENT_TRIES = 3
 RESEND_AFTER = timedelta(minutes=5)
 REMIND_BEFORE = timedelta(hours=24)
 LINK_WORKS_FOR = timedelta(hours=24)
@@ -308,7 +309,6 @@ def forget_owner(user)  # Used when an account is deleted. Call inside a transac
 def check_in(event, *, ticket_code=None, guest_id=None)  # By QR code, or by guest ID for someone found by name on the list.  [raises InvalidTicketError, EventClosedError, AlreadyCheckedInError]
 
 ## backend/events/tasks.py
-RETRY = {'autoretry_for': (Exception,), 'retry_backoff': 10, 'max_retries': 3, 'ignore_result': True}
 def _get(order_id, status=None)  # None if the order has moved on, so that no outdated email is sent.
 def _send(order, template, subject, *, with_tickets=False)  [calls qr_png]
 def send_confirm_email(order_id)
@@ -349,7 +349,6 @@ def qr_png(ticket_code)  # The QR code of a ticket, as PNG bytes.
   path('orders/<str:code>/', views.OrderView.as_view(), name='order')
   path('orders/<str:code>/confirm/', views.ConfirmOrderView.as_view(), name='confirm-order')
   path('orders/<str:code>/cancel/', views.CancelOrderView.as_view(), name='cancel-order')
-  path('go/<str:code>/', views.OrderPageView.as_view(), name='order-page')
   path('tickets/<str:ticket_code>/', views.TicketView.as_view(), name='ticket')
   path('tickets/<str:ticket_code>/cancel/', views.CancelTicketView.as_view(), name='cancel-ticket')
 

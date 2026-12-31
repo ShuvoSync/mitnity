@@ -7,7 +7,6 @@ services:
     image: mitnity-backend
     container_name: mitnity-backend
     command: python backend/manage.py runserver 0.0.0.0:8000
-    # command: gunicorn core.wsgi:application --bind 0.0.0.0:8000
     volumes:
       - ./backend:/app/backend
     ports:
@@ -15,8 +14,10 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
   celery_worker:
     build:
@@ -57,6 +58,11 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
   pgadmin:
     image: dpage/pgadmin4
     container_name: mitnity-pgadmin
@@ -70,14 +76,6 @@ services:
     depends_on:
       - db
     restart: unless-stopped
-  # frontend:
-  #   build:
-  #     context: .
-  #     dockerfile: docker/frontend.Dockerfile
-  #   volumes:
-  #     - ./frontend:/app/frontend
-  #   ports:
-  #     - "3000:3000"
   redis:
     image: redis:7.2.9-alpine
     container_name: mitnity-redis

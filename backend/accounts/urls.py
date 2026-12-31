@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 from verification.choices import VerificationPurpose
-from verification.views import ConfirmByBodyView, ResendByBodyView
+from verification.views import ConfirmCodeView, ResendCodeView
 from .views import (
     ChangeEmailView,
     ChangePasswordView,
@@ -21,10 +21,9 @@ app_name = "accounts"
 
 def verify_urls(prefix, name, purpose):
     """The verify and resend URLs that every code flow needs."""
-    options = {"purposes": [purpose]}
     return [
-        path(prefix, ConfirmByBodyView.as_view(**options), name=f"verify_{name}"),
-        path(f"{prefix}resend/", ResendByBodyView.as_view(**options), name=f"resend_{name}"),
+        path(prefix, ConfirmCodeView.as_view(purpose=purpose), name=f"verify_{name}"),
+        path(f"{prefix}resend/", ResendCodeView.as_view(purpose=purpose), name=f"resend_{name}"),
     ]
 
 

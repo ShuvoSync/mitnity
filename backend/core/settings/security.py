@@ -1,14 +1,21 @@
-import os
+"""Login, permissions, request limits, HTTPS and logging."""
+
 from datetime import timedelta
-from dotenv import load_dotenv
+
 from .base import DEBUG, get_env
-# Load environment variables
-load_dotenv()
-# Authentication Settings
+
 AUTH_USER_MODEL = "accounts.User"
-AUTHENTICATION_BACKENDS = [
-    "accounts.backends.EmailOrPhoneBackend",
-    "django.contrib.auth.backends.ModelBackend",
+AUTHENTICATION_BACKENDS = ["accounts.backends.EmailOrPhoneBackend"]
+
+# For passwords set in the admin. The API uses accounts/utils/validators.py.
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{name}"}
+    for name in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
 ]
 # Django Rest Framework Security Settings
 REST_FRAMEWORK = {
@@ -38,7 +45,7 @@ REST_FRAMEWORK = {
     "URL_FORMAT_OVERRIDE": None,
     "EXCEPTION_HANDLER": "core.errors.exception_handler",
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 # JWT Settings
 SIMPLE_JWT = {

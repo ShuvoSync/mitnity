@@ -49,7 +49,6 @@ urlpatterns = [
     path("orders/<str:code>/", views.OrderView.as_view(), name="order"),
     path("orders/<str:code>/confirm/", views.ConfirmOrderView.as_view(), name="confirm-order"),
     path("orders/<str:code>/cancel/", views.CancelOrderView.as_view(), name="cancel-order"),
-    path("go/<str:code>/", views.OrderPageView.as_view(), name="order-page"),
     path("tickets/<str:ticket_code>/", views.TicketView.as_view(), name="ticket"),
     path("tickets/<str:ticket_code>/cancel/", views.CancelTicketView.as_view(), name="cancel-ticket"),
 ]

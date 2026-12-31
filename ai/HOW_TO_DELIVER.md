@@ -9,8 +9,8 @@ only the default way of working.
 1. Read `ai/README.md`, the maps and `ARCHITECTURE.md`. Follow their rules.
 2. If you need the body of a file that is only in a map, ask for it by path.
    Never rewrite a file you have not seen in full.
-3. If the upload says that empty lines were removed, ask for a new upload
-   without that repomix option. Otherwise files you return lose their spacing.
+3. If the upload says that empty lines were removed, ask for a new upload without that
+   repomix option. Line numbers are fine: strip them, and never put them in the files.
 
 ## What to deliver
 
@@ -75,17 +75,16 @@ Done (the first upload did not start; the update with item 4 fixed that):
 5. Ticket types, several tickets in one order, confirming by email, categories and
    public search, delete account. The event limit counts active events
 6. Live server with HTTPS and daily backups (`DEPLOY.md`), tests on GitHub
+7. API under `/api/v1/`, cleanup of unused and duplicate code, first migrations of
+   `accounts` and `verification`
 
-Next:
+Next (keep every design close to the one chosen by the owner):
 1. Frontend: login, create event, search, event page, order page, QR scanner
-   (framework not chosen yet). `/go/<code>/` is a simple stand-in for the order page;
+   (plan: TypeScript, Next.js; Android later with Expo). `/go/<code>/` is a simple stand-in for the order page;
    set `ORDER_PAGE_URL` when the frontend has its own
 2. Payouts to organizers. All ticket money now goes to one Stripe account, the owner's
 3. Event websites: templates, custom domains. Discount codes
 4. Social login (parked, see the warning in its settings file), push
-
-The owner creates the first migrations of `accounts` and `verification`. Until
-they are in the project, `migrate` and the tests cannot work.
 
 Not tested yet: the containers themselves, GitHub's test run, real email, real SMS and a
 real Stripe account.

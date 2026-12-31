@@ -100,12 +100,12 @@ def start(*, user, method, purpose, identifier, request=None):
     return verification, _deliver(verification, code)
 
 
-def _get_locked(verification_id, purposes, actor):
+def _get_locked(verification_id, purpose, actor):
     try:
         verification = Verification.objects.select_for_update().get(id=verification_id)
     except Verification.DoesNotExist:
         raise InvalidCodeError()
-    if purposes and verification.purpose not in purposes:
+    if verification.purpose != purpose:
         raise InvalidCodeError()
     if verification.purpose in (
         VerificationPurpose.EMAIL_CHANGE,
@@ -117,10 +117,10 @@ def _get_locked(verification_id, purposes, actor):
     return verification
 
 
-def resend(verification_id, *, purposes=None, actor=None):
+def resend(verification_id, *, purpose, actor=None):
     """Returns (verification, code_sent)."""
     with transaction.atomic():
-        verification = _get_locked(verification_id, purposes, actor)
+        verification = _get_locked(verification_id, purpose, actor)
         if verification.send_count >= _setting("MAX_SENDS"):
             raise RateLimitError()
         waited = (timezone.now() - verification.last_sent_at).total_seconds()
@@ -133,11 +133,11 @@ def resend(verification_id, *, purposes=None, actor=None):
     return verification, _deliver(verification, code)
 
 
-def confirm(verification_id, code, *, purposes=None, actor=None):
+def confirm(verification_id, code, *, purpose, actor=None):
     """Check a code. On success the effect (verify, change email...) is applied."""
     error = None
     with transaction.atomic():
-        verification = _get_locked(verification_id, purposes, actor)
+        verification = _get_locked(verification_id, purpose, actor)
         if verification.is_expired:
             raise InvalidCodeError()
         if verification.attempts >= _setting("MAX_ATTEMPTS"):

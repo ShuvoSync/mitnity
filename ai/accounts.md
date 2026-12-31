@@ -1,13 +1,13 @@
 # accounts: users, profiles, passwords, event limits
 
 ## backend/accounts/backends.py
-User = get_user_model()
-class EmailOrPhoneBackend(ModelBackend)  # Custom authentication backend that allows login with either email or phone number. Features: - Case-insensitive email...
+class EmailOrPhoneBackend(ModelBackend)  # Admin login with email (any letter case) or phone. The API has its own login in accounts/views/user.py.
   def authenticate(request, username=None, password=None, **kwargs)
-  def user_can_authenticate(user)  # Override to add additional checks for authentication eligibility.
+  def user_can_authenticate(user)
 
 ## backend/accounts/choices.py
 class CountryChoices(TextChoices)
+  AE = ('AE', 'United Arab Emirates')
   BD = ('BD', 'Bangladesh')
   IN = ('IN', 'India')
   PK = ('PK', 'Pakistan')
@@ -42,7 +42,7 @@ class User(AbstractBaseUser, PermissionsMixin)
   last_login = DateTimeField(null=True, blank=True)
   objects = UserManager()
   USERNAME_FIELD = 'email'
-  indexes = [Index(fields=['email']), Index(fields=['phone']), Index(fields=['country'])]
+  indexes = [Index(fields=['country'])]
   def get_username()
   def set_new_password(raw_password)  # Change the password and end every existing login.
   def clean()  [raises ValidationError]
@@ -53,7 +53,7 @@ class UserProfile(Model)
   last_name = CharField(max_length=30, blank=True)
   bio = TextField(blank=True)
   gender = CharField(max_length=10, choices=GenderChoices.choices, blank=True, null=True, default=None)
-  age = PositiveIntegerField(blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(120)], defa...
+  age = PositiveIntegerField(blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(120)])
   profile_picture = ImageField(upload_to='profiles/%Y/%m/', blank=True, null=True)
   receive_marketing = BooleanField(default=True)
   notification_prefs = JSONField(default=get_default_notification_prefs, blank=True)
@@ -77,15 +77,6 @@ class EventQuota(Model)
 ## backend/accounts/permissions.py
 class IsVerifiedUser(BasePermission)
   message = 'Your account must be verified to perform this action.'
-  def has_permission(request, view)
-class IsProfileOwner(BasePermission)
-  message = 'You can only edit your own profile.'
-  def has_object_permission(request, view, obj)
-class IsAdminOrReadOnly(BasePermission)
-  def has_permission(request, view)
-class IsOwnerOrReadOnly(BasePermission)
-  def has_object_permission(request, view, obj)
-class IsNotVerified(BasePermission)
   def has_permission(request, view)
 
 ## backend/accounts/serializers/event_quota.py
@@ -122,6 +113,7 @@ class ResetPasswordSerializer(NewPasswordSerializer)
 ## backend/accounts/serializers/profile.py
 class UserProfileSerializer(ModelSerializer)
   profile_picture = SafeImageField(required=False, allow_null=True)
+  def validate_notification_prefs(value)  # Only the switches that exist, so nobody can store other things here.  [raises ValidationError]
   model = UserProfile
   fields = ['first_name', 'last_name', 'bio', 'age', 'gender', 'profile_picture', 'notification_prefs']
 
@@ -159,7 +151,7 @@ def uncount_event(user)
 def delete_account(user)  # Remove everything personal and close the account for good.
 
 ## backend/accounts/tests.py
-register verify login; account verify with id in body; register with phone local or international; register rejects bad input; register survives queue outage; unverified login sends new code; login does not reveal accounts; attempt limit blocks even correct code; code expires and works once; resend cooldown then replaces code; hourly limit; password reset; reset hides missing accounts and separates users; change password; email changes only after verification; logout blocks refresh token; quota is read only; delete account; admin and docs pages load
+register verify login; account verify with id in body; register with phone local or international; register rejects bad input; register survives queue outage; unverified login sends new code; login does not reveal accounts; attempt limit blocks even correct code; code expires and works once; resend cooldown then replaces code; hourly limit; password reset; reset hides missing accounts and separates users; change password; email changes only after verification; logout blocks refresh token; quota is read only; notification prefs accept only known switches; admin login needs a verified account; delete account; admin and docs pages load
 
 ## backend/accounts/urls.py
 def verify_urls(prefix, name, purpose)  # The verify and resend URLs that every code flow needs.

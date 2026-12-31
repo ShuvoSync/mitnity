@@ -173,7 +173,7 @@ class TicketType(models.Model):
         return f"{self.name} - {self.event}"
 
     @property
-    def on_sale(self):
+    def on_sale(self) -> bool:
         now = timezone.now()
         started = self.sales_start is None or self.sales_start <= now
         return started and (self.sales_end is None or now < self.sales_end)

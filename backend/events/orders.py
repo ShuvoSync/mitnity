@@ -56,6 +56,7 @@ Status = Order.Status
 Ticket = Registration.Status
 
 MAX_TICKETS = 10  # per email address and event
+MAX_PAYMENT_TRIES = 3  # payment pages per order
 RESEND_AFTER = timedelta(minutes=5)
 REMIND_BEFORE = timedelta(hours=24)
 LINK_WORKS_FOR = timedelta(hours=24)
@@ -308,6 +309,8 @@ def confirm_order(code, *, waitlist=False):
     Afterwards the order is CONFIRMED (free), PAYING (send the guest to
     payments.services.start_checkout) or WAITING.
     """
+    from payments.services import open_page
+
     found = get_order(code)
     with transaction.atomic():
         event = lock_event(found.event_id)
@@ -321,6 +324,10 @@ def confirm_order(code, *, waitlist=False):
             _check_open(event)
             _check_payable(order.total)
         if order.status == Status.PAYING:
+            # Trying to pay again keeps the places a little longer, but not
+            # for ever.
+            if order.payments.count() >= MAX_PAYMENT_TRIES and not open_page(order):
+                raise InvalidOrderError("You tried to pay too often. Please order again.")
             order.reserved_until = max(
                 order.reserved_until, timezone.now() + PAY_TIME
             )
