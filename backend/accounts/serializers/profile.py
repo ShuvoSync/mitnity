@@ -1,8 +1,9 @@
 from rest_framework import serializers
 from accounts.models import UserProfile
-
-
+from core.uploads import SafeImageField
 class UserProfileSerializer(serializers.ModelSerializer):
+    profile_picture = SafeImageField(required=False, allow_null=True)
+
     class Meta:
         model = UserProfile
         fields = [
@@ -14,4 +15,3 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "profile_picture",
             "notification_prefs",
         ]
-        extra_kwargs = {"profile_picture": {"required": False}}

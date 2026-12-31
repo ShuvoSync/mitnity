@@ -1,0 +1,5 @@
+{% autoescape off %}Hello {{ registration.name }},
+
+The organizer has cancelled {{ event.title }}, planned for {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }}). Your ticket is no longer valid.
+
+The Mitnity Team{% endautoescape %}
