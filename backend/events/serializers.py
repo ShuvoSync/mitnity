@@ -1,20 +1,17 @@
-from django.conf import settings
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from accounts.serializers.fields import NormalizedEmailField
 from core.uploads import SafeImageField
-from events.models import Currency, Event, EventHelper, Registration
-# Lower prices would be refused by the payment company or eaten by its fee.
-MIN_PRICE = {
-    Currency.AED: 5,
-    Currency.BDT: 100,
-    Currency.CAD: 1,
-    Currency.EUR: 1,
-    Currency.GBP: 1,
-    Currency.INR: 100,
-    Currency.PKR: 300,
-    Currency.USD: 1,
-}
+from events import orders
+from events.models import (
+    Event,
+    EventHelper,
+    Order,
+    OrderItem,
+    Registration,
+    TicketType,
+)
 
 
 class SingleLineField(serializers.CharField):
@@ -31,9 +28,7 @@ class EventSerializer(serializers.ModelSerializer):
     capacity = serializers.IntegerField(
         min_value=1, max_value=100000, required=False, allow_null=True
     )
-    price = serializers.DecimalField(
-        max_digits=8, decimal_places=2, min_value=0, required=False
-    )
+    city = SingleLineField(max_length=100, required=False, allow_blank=True)
 
     class Meta:
         model = Event
@@ -42,13 +37,17 @@ class EventSerializer(serializers.ModelSerializer):
             "title",
             "slug",
             "description",
+            "category",
+            "format",
             "venue",
+            "city",
+            "online_url",
+            "visibility",
             "cover_image",
             "timezone",
             "starts_at",
             "ends_at",
             "capacity",
-            "price",
             "currency",
             "status",
             "created_at",
@@ -62,25 +61,39 @@ class EventSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("The event must end after it starts.")
         if self.instance is None and starts_at <= timezone.now():
             raise serializers.ValidationError("The event must start in the future.")
-        if "price" in attrs or "currency" in attrs:
-            self.check_price(attrs)
         return attrs
 
-    def check_price(self, attrs):
-        price = attrs.get("price", getattr(self.instance, "price", 0))
-        currency = attrs.get("currency", getattr(self.instance, "currency", ""))
-        if price == 0:
-            return
-        if not settings.FEATURES["payments"]:
-            raise serializers.ValidationError(
-                {"price": "Paid tickets are not available yet."}
-            )
-        if not currency:
-            raise serializers.ValidationError({"currency": "Choose a currency."})
-        if price < MIN_PRICE[currency]:
-            raise serializers.ValidationError(
-                {"price": f"The lowest price is {MIN_PRICE[currency]} {currency}."}
-            )
+
+class TicketTypeSerializer(serializers.ModelSerializer):
+    """What the organizer sees and edits."""
+
+    name = SingleLineField(max_length=60)
+    price = serializers.DecimalField(
+        max_digits=8, decimal_places=2, min_value=0, required=False
+    )
+    places = serializers.IntegerField(
+        min_value=0, max_value=100000, required=False, allow_null=True
+    )
+
+    class Meta:
+        model = TicketType
+        fields = [
+            "id",
+            "name",
+            "description",
+            "price",
+            "places",
+            "sales_start",
+            "sales_end",
+            "on_sale",
+        ]
+
+    def validate(self, attrs):
+        start = attrs.get("sales_start", getattr(self.instance, "sales_start", None))
+        end = attrs.get("sales_end", getattr(self.instance, "sales_end", None))
+        if start and end and end <= start:
+            raise serializers.ValidationError("The sale must end after it starts.")
+        return attrs
 
 
 class PublicEventSerializer(serializers.ModelSerializer):
@@ -91,15 +104,68 @@ class PublicEventSerializer(serializers.ModelSerializer):
             "title",
             "slug",
             "description",
+            "category",
+            "format",
             "venue",
+            "city",
             "cover_image",
             "timezone",
             "starts_at",
             "ends_at",
-            "price",
             "currency",
             "status",
         ]
+        read_only_fields = fields
+
+
+class PublicTicketTypeSerializer(serializers.ModelSerializer):
+    sold_out = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TicketType
+        fields = [
+            "id",
+            "name",
+            "description",
+            "price",
+            "sales_start",
+            "sales_end",
+            "on_sale",
+            "sold_out",
+        ]
+        read_only_fields = fields
+
+    def get_sold_out(self, kind) -> bool:
+        taken = self.context["taken"]
+        return not orders.fits(kind.event, {kind: 1}, taken)
+
+
+class PublicEventDetailSerializer(PublicEventSerializer):
+    """The event page: also the ticket types."""
+
+    ticket_types = serializers.SerializerMethodField()
+
+    class Meta(PublicEventSerializer.Meta):
+        fields = [*PublicEventSerializer.Meta.fields, "ticket_types"]
+        read_only_fields = fields
+
+    @extend_schema_field(PublicTicketTypeSerializer(many=True))
+    def get_ticket_types(self, event):
+        context = {"taken": orders.places_taken(event)}
+        return PublicTicketTypeSerializer(
+            event.ticket_types.all(), many=True, context=context
+        ).data
+
+
+class FoundEventSerializer(PublicEventSerializer):
+    """A search result."""
+
+    from_price = serializers.DecimalField(
+        max_digits=8, decimal_places=2, read_only=True, allow_null=True
+    )
+
+    class Meta(PublicEventSerializer.Meta):
+        fields = [*PublicEventSerializer.Meta.fields, "from_price"]
         read_only_fields = fields
 
 
@@ -118,9 +184,17 @@ class HelperSerializer(serializers.ModelSerializer):
         fields = ["id", "email", "created_at"]
 
 
+class ChosenTicketSerializer(serializers.Serializer):
+    ticket_type = serializers.UUIDField()
+    quantity = serializers.IntegerField(min_value=1, max_value=orders.MAX_TICKETS)
+
+
 class JoinSerializer(serializers.Serializer):
+    """`items` may be left out if the event has only one ticket type."""
+
     name = SingleLineField(max_length=100)
     email = NormalizedEmailField()
+    items = ChosenTicketSerializer(many=True, required=False, max_length=20)
 
 
 class MessageSerializer(serializers.Serializer):
@@ -128,10 +202,21 @@ class MessageSerializer(serializers.Serializer):
 
 
 class GuestSerializer(serializers.ModelSerializer):
-    """For the organizer. Never includes the ticket code."""
+    """One ticket, for the organizer. Never includes the ticket code."""
+
+    ticket_type = serializers.CharField(source="ticket_type.name", read_only=True)
+
     class Meta:
         model = Registration
-        fields = ["id", "name", "email", "status", "checked_in_at", "created_at"]
+        fields = [
+            "id",
+            "name",
+            "email",
+            "ticket_type",
+            "status",
+            "checked_in_at",
+            "created_at",
+        ]
         read_only_fields = fields
 
 
@@ -148,9 +233,87 @@ class CheckInSerializer(serializers.Serializer):
 
 class TicketSerializer(serializers.ModelSerializer):
     """For the guest who holds the ticket code."""
+
     event = PublicEventSerializer(read_only=True)
+    ticket_type = serializers.CharField(source="ticket_type.name", read_only=True)
+    online_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Registration
-        fields = ["name", "status", "reserved_until", "checked_in_at", "event"]
+        fields = ["name", "ticket_type", "status", "checked_in_at", "online_url", "event"]
         read_only_fields = fields
+
+    def get_online_url(self, ticket) -> str:
+        valid = ticket.status == Registration.Status.JOINED
+        return ticket.event.online_url if valid else ""
+
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    ticket_type = serializers.CharField(source="ticket_type.name", read_only=True)
+
+    class Meta:
+        model = OrderItem
+        fields = ["ticket_type", "quantity", "unit_price"]
+        read_only_fields = fields
+
+
+class OrganizerOrderSerializer(serializers.ModelSerializer):
+    """For the organizer. Never includes the secret code."""
+
+    items = OrderItemSerializer(many=True, read_only=True)
+    total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = Order
+        fields = [
+            "id",
+            "name",
+            "email",
+            "status",
+            "items",
+            "total",
+            "reserved_until",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class OrderTicketSerializer(serializers.ModelSerializer):
+    ticket_type = serializers.CharField(source="ticket_type.name", read_only=True)
+
+    class Meta:
+        model = Registration
+        fields = ["ticket_code", "ticket_type", "status", "checked_in_at"]
+        read_only_fields = fields
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    """For the guest who holds the order code."""
+
+    items = OrderItemSerializer(many=True, read_only=True)
+    tickets = OrderTicketSerializer(many=True, read_only=True)
+    total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    event = PublicEventSerializer(read_only=True)
+    checkout_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            "name",
+            "status",
+            "items",
+            "total",
+            "tickets",
+            "reserved_until",
+            "checkout_url",
+            "event",
+        ]
+        read_only_fields = fields
+
+    def get_checkout_url(self, order) -> str | None:
+        """Only after confirming an order that costs money."""
+        return self.context.get("checkout_url")
+
+
+class ConfirmOrderSerializer(serializers.Serializer):
+    waitlist = serializers.BooleanField(default=False)

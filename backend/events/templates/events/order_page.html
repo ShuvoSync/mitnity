@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% if order %}{{ order.event.title }}{% else %}Mitnity{% endif %}</title>
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #222; background: #f3f5f8; margin: 0; padding: 24px 16px; }
+    main { max-width: 520px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; }
+    h1 { font-size: 24px; line-height: 1.3; margin: 0 0 12px; overflow-wrap: anywhere; }
+    button { font-size: 16px; padding: 12px 20px; border-radius: 8px; border: 1px solid #1f4fd8; background: #1f4fd8; color: #fff; cursor: pointer; }
+    button.quiet { background: #fff; color: #a4262c; border-color: #a4262c; }
+    .note { background: #f7f9fc; padding: 12px; border-radius: 8px; }
+    .error { background: #fdecec; color: #7a1c20; padding: 12px; border-radius: 8px; }
+    code { overflow-wrap: anywhere; }
+    details { margin-top: 24px; }
+    summary { cursor: pointer; padding: 8px 0; }
+  </style>
+</head>
+<body>
+<main>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if order %}
+  <h1>{{ order.event.title }}</h1>
+  {% include "events/_details.html" with event=order.event show_link=has_tickets %}
+  {% include "events/_items.html" with event=order.event items=order.items.all %}
+
+  {% if order.status == "new" %}
+    <form method="post">
+      {% if offer_waitlist or order.waitlist %}
+        <button name="action" value="waitlist">Join the waiting list</button>
+      {% else %}
+        <button name="action" value="confirm">{% if order.is_paid %}Pay for my tickets{% else %}Get my tickets{% endif %}</button>
+      {% endif %}
+    </form>
+  {% elif order.status == "paying" %}
+    <p class="note">If you just paid, your tickets arrive by email in a moment. Reload this page to check.</p>
+    <form method="post"><button name="action" value="confirm">Pay for my tickets</button></form>
+  {% elif order.status == "waiting" %}
+    <p class="note">You are on the waiting list. We will email you if places become free.</p>
+  {% elif order.status == "confirmed" %}
+    <p class="note">You have your tickets. They were also sent to your email.</p>
+    <ol>{% for ticket in order.tickets.all %}<li>{{ ticket.ticket_type.name }}: {% if ticket.status == "joined" %}<code>{{ ticket.ticket_code }}</code>{% else %}cancelled{% endif %}</li>{% endfor %}</ol>
+  {% else %}
+    <p class="note">This order is cancelled.</p>
+  {% endif %}
+
+  {% if order.status != "cancelled" and order.event.status == "published" %}
+    <details>
+      <summary>I cannot come</summary>
+      <p>This cancels everything in this order.{% if order.is_paid and order.status == "confirmed" %} You get your money back in full if the event has not started.{% endif %}</p>
+      <form method="post"><button class="quiet" name="action" value="cancel">Cancel my order</button></form>
+    </details>
+  {% endif %}
+{% endif %}
+</main>
+</body>
+</html>

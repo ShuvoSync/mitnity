@@ -106,6 +106,7 @@ All requests are `POST` with JSON unless noted.
 | Confirm new email | `/auth/email/change/verify/` | `verification_id`, `code` |
 | Change phone | `/auth/phone/change/` | `new_phone` |
 | Confirm new phone | `/auth/phone/change/verify/` | `verification_id`, `code` |
+| Delete account | `/account/delete/` | `password` |
 
 Add `resend/` to any verify URL to get a new code (send `verification_id`).
 
@@ -118,6 +119,9 @@ Add `resend/` to any verify URL to get a new code (send `verification_id`).
 | Organizer | List or create | `GET` / `POST /events/` |
 | Organizer | View, edit, delete a draft | `GET` / `PATCH` / `DELETE /events/<id>/` |
 | Organizer | Publish or cancel | `POST /events/<id>/publish/`, `POST /events/<id>/cancel/` |
+| Organizer | List or add ticket types | `GET` / `POST /events/<id>/ticket-types/` with `name`, `price`, `places` |
+| Organizer | Change or delete one | `PATCH` / `DELETE /events/<id>/ticket-types/<type_id>/` |
+| Organizer | Orders, waiting list | `GET /events/<id>/orders/`, optional `?status=waiting` |
 | Organizer | List or add helpers | `GET` / `POST /events/<id>/helpers/` with `email` |
 | Organizer | Remove a helper | `DELETE /events/<id>/helpers/<helper_id>/` |
 | Organizer | Guest list as CSV | `GET /events/<id>/guests/export/` |
@@ -125,14 +129,24 @@ Add `resend/` to any verify URL to get a new code (send `verification_id`).
 | Helper | Events I help at | `GET /events/helping/` |
 | Organizer, helper | Guest list | `GET /events/<id>/guests/`, optional `?search=`, `?status=`, `?checked_in=true` |
 | Organizer, helper | Check in a guest | `POST /events/<id>/check-in/` with `ticket_code` or `guest_id` |
+| Guest | Find public events | `GET /discover/`, optional `?search=`, `?category=`, `?city=`, `?format=`, `?free=true`, `?starts_after=`, `?starts_before=` |
 | Guest | Event page | `GET /e/<slug>/` |
-| Guest | Join | `POST /e/<slug>/join/` with `name`, `email` |
-| Guest | Join the waiting list of a full event | `POST /e/<slug>/waitlist/` with `name`, `email` |
-| Guest | Pay (link in the email) | `GET /pay/<code>/` |
-| Guest | View or cancel a ticket | `GET /tickets/<code>/`, `POST /tickets/<code>/cancel/` |
+| Guest | Order tickets | `POST /e/<slug>/join/` with `name`, `email`, `items` |
+| Guest | Join the waiting list of a full event | `POST /e/<slug>/waitlist/`, same body |
+| Guest | See an order (code is in the email) | `GET /orders/<code>/` |
+| Guest | Confirm it | `POST /orders/<code>/confirm/`. If the answer has a `checkout_url`, go there to pay |
+| Guest | Cancel all of it | `POST /orders/<code>/cancel/` |
+| Guest | See or cancel one ticket | `GET /tickets/<code>/`, `POST /tickets/<code>/cancel/` |
+
+`items` looks like `[{"ticket_type": "<id>", "quantity": 2}]`. Leave it out if the
+event has one ticket type. Until there is a frontend, the link in the emails opens a
+simple page at `/go/<code>/`.
 
 To create an event, send `title`, `starts_at` and `ends_at`. Optional:
-`description`, `venue`, `timezone`, `capacity`, `cover_image`, `price`, `currency`.
+`description`, `venue`, `timezone`, `capacity`, `cover_image`, `currency`,
+`category`, `city`, `format` (`in_person` or `online`), `online_url` (only ticket
+holders see it) and `visibility` (`unlisted` or `public`; only public events are in
+the search). A new event has one free ticket type called Regular.
 
 A helper needs a verified account with the same email. Tell them yourself; no
 email is sent.
@@ -144,10 +158,10 @@ email is sent.
    On your own computer use `stripe listen --forward-to localhost:8000/payments/webhook/`,
    which prints a secret.
 3. Set `PUBLIC_URL` to the address of the API, set `FEATURE_PAYMENTS=True`, restart.
-4. Buy a ticket with card `4242 4242 4242 4242`, then cancel it and check the refund.
+4. Set `currency` on an event and a `price` on its ticket type. Buy a ticket with card `4242 4242 4242 4242`, then cancel it and check the refund.
 5. Only then use the live key and a live webhook.
 
-How the code is organized: see `ARCHITECTURE.md`.
+How the code is organized: see `ARCHITECTURE.md`. The live server: see `DEPLOY.md`.
 
 ---
 

@@ -1,0 +1,26 @@
+# Caddy is the only part that the internet can reach. It gets and renews the
+# HTTPS certificate for DOMAIN by itself.
+{$DOMAIN} {
+	encode gzip
+
+	request_body {
+		max_size 10MB
+	}
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	# Pictures uploaded by users: never run them as anything else.
+	handle_path /media/* {
+		root * /srv/media
+		header X-Content-Type-Options nosniff
+		header Content-Security-Policy "default-src 'none'; sandbox"
+		file_server
+	}
+
+	handle {
+		reverse_proxy backend:8000
+	}
+}

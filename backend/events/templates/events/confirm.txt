@@ -1,0 +1,13 @@
+{% autoescape off %}Hello {{ order.name }},
+
+{{ event.title }}
+
+{% include "events/_details.txt" %}
+You asked for:
+{% include "events/_items.txt" %}
+{% if order.waitlist %}The event is full. Use this link to join the waiting list:{% else %}You do not have a place yet. Use this link to {% if order.is_paid %}pay{% else %}confirm{% endif %}:{% endif %}
+{{ link }}
+
+The link works for 24 hours. If you did not ask for this, ignore this email.
+
+The Mitnity Team{% endautoescape %}

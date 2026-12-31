@@ -15,6 +15,17 @@ urlpatterns = [
         views.EventActionView.as_view(service=services.cancel_event),
         name="cancel",
     ),
+    path(
+        "events/<uuid:event_id>/ticket-types/",
+        views.TicketTypeListView.as_view(),
+        name="ticket-types",
+    ),
+    path(
+        "events/<uuid:event_id>/ticket-types/<uuid:ticket_type_id>/",
+        views.TicketTypeDetailView.as_view(),
+        name="ticket-type",
+    ),
+    path("events/<uuid:event_id>/orders/", views.OrderListView.as_view(), name="orders"),
     path("events/<uuid:event_id>/helpers/", views.HelperListView.as_view(), name="helpers"),
     path(
         "events/<uuid:event_id>/helpers/<uuid:helper_id>/",
@@ -31,9 +42,14 @@ urlpatterns = [
     path("events/<uuid:event_id>/guests/", views.GuestListView.as_view(), name="guests"),
     path("events/<uuid:event_id>/check-in/", views.CheckInView.as_view(), name="check-in"),
     # Guest
+    path("discover/", views.DiscoverView.as_view(), name="discover"),
     path("e/<slug:slug>/", views.PublicEventView.as_view(), name="public"),
     path("e/<slug:slug>/join/", views.JoinView.as_view(), name="join"),
-    path("e/<slug:slug>/waitlist/", views.WaitlistView.as_view(), name="waitlist"),
+    path("e/<slug:slug>/waitlist/", views.JoinView.as_view(waitlist=True), name="waitlist"),
+    path("orders/<str:code>/", views.OrderView.as_view(), name="order"),
+    path("orders/<str:code>/confirm/", views.ConfirmOrderView.as_view(), name="confirm-order"),
+    path("orders/<str:code>/cancel/", views.CancelOrderView.as_view(), name="cancel-order"),
+    path("go/<str:code>/", views.OrderPageView.as_view(), name="order-page"),
     path("tickets/<str:ticket_code>/", views.TicketView.as_view(), name="ticket"),
     path("tickets/<str:ticket_code>/cancel/", views.CancelTicketView.as_view(), name="cancel-ticket"),
 ]

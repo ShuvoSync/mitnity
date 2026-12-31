@@ -31,9 +31,11 @@ REST_FRAMEWORK = {
         "auth": get_env("THROTTLE_AUTH", "10/min"),
         "join": get_env("THROTTLE_JOIN", "10/min"),
     },
-    # Proxies (nginx, load balancer) in front of Django. With 0 the
+    # Proxies (Caddy, load balancer) in front of Django. With 0 the
     # X-Forwarded-For header is ignored, because anyone can fake it.
     "NUM_PROXIES": get_env("NUM_PROXIES", 0, cast=int),
+    # Otherwise ?format= would choose a file format instead of reaching our views
+    "URL_FORMAT_OVERRIDE": None,
     "EXCEPTION_HANDLER": "core.errors.exception_handler",
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',

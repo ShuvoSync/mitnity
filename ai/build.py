@@ -21,11 +21,11 @@ SKIP_NAMES = {
 SKIP_ARGUMENTS = {"help_text", "verbose_name", "write_only", "editable", "error_messages"}
 SECRET = re.compile(r"SECRET|PASSWORD|TOKEN|CREDENTIAL|PRIVATE", re.I)
 PURPOSE = {
-    "core": "settings, feature switches, errors, uploads, queue",
+    "core": "settings, feature switches, errors, uploads, queue, health",
     "accounts": "users, profiles, passwords, event limits",
     "verification": "codes sent by email and SMS",
     "communication": "sending verification email and SMS",
-    "events": "events, guests, tickets, check-in",
+    "events": "events, search, ticket types, orders, tickets, waiting list, check-in",
     "payments": "paid tickets through Stripe, refunds, sales",
 }
 

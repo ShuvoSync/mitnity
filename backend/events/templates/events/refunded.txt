@@ -1,6 +1,6 @@
-{% autoescape off %}Hello {{ registration.name }},
+{% autoescape off %}Hello {{ order.name }},
 
-We received your payment for {{ event.title }}, but we could not give you a place for it. The place was no longer free, or you had already paid.
+We received your payment for {{ event.title }}, but we could not give you places for it. They were no longer free, or you had already paid.
 
 You will get this payment back in full. Banks can take several days to show it.
 

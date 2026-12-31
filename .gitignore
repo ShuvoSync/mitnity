@@ -43,4 +43,7 @@ Thumbs.db
 upload.xml
 *.rdb
 mitnity_update/
+backups/
+*.dump
+backup.sql
 mitnity-*.zip

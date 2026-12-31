@@ -72,14 +72,20 @@ Done (the first upload did not start; the update with item 4 fixed that):
 3. Feature switches, error IDs, request limits, AI maps
 4. Event day: helpers, guest search and CSV, reminders, change emails. Waiting
    list. Paid tickets through Stripe with refunds (switched off until keys are set)
+5. Ticket types, several tickets in one order, confirming by email, categories and
+   public search, delete account. The event limit counts active events
+6. Live server with HTTPS and daily backups (`DEPLOY.md`), tests on GitHub
 
 Next:
-1. Frontend: login, create event, event page, QR scanner (framework not chosen yet)
+1. Frontend: login, create event, search, event page, order page, QR scanner
+   (framework not chosen yet). `/go/<code>/` is a simple stand-in for the order page;
+   set `ORDER_PAGE_URL` when the frontend has its own
 2. Payouts to organizers. All ticket money now goes to one Stripe account, the owner's
-3. Event websites: templates, RSVP, custom domains
-4. Social login (parked, see the warning in its settings file), push, production setup
+3. Event websites: templates, custom domains. Discount codes
+4. Social login (parked, see the warning in its settings file), push
 
 The owner creates the first migrations of `accounts` and `verification`. Until
 they are in the project, `migrate` and the tests cannot work.
 
-Not tested yet: Docker, real email, real SMS and a real Stripe account.
+Not tested yet: the containers themselves, GitHub's test run, real email, real SMS and a
+real Stripe account.

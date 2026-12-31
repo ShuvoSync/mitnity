@@ -1,0 +1,4 @@
+{% autoescape off %}When: {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})
+{% if event.venue or event.city %}Where: {{ event.venue }}{% if event.venue and event.city %}, {% endif %}{{ event.city }}
+{% endif %}{% if tickets or show_link %}{% if event.online_url %}Online: {{ event.online_url }}
+{% endif %}{% endif %}{% endautoescape %}

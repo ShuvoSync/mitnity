@@ -1,37 +1,12 @@
-from django.http import HttpResponseRedirect
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from events.serializers import MessageSerializer
 from events.views import OrganizerMixin
 from payments import services
 from payments.serializers import SalesSerializer
-
-
-class PayView(APIView):
-    """The link in the email. Sends the guest to the payment page."""
-
-    permission_classes = [AllowAny]
-    throttle_scope = "join"
-
-    @extend_schema(responses={302: None})
-    def get(self, request, ticket_code):
-        return HttpResponseRedirect(services.start_checkout(ticket_code))
-
-
-class PaymentDoneView(generics.GenericAPIView):
-    """Shown after the payment page until there is a frontend. Proves nothing."""
-
-    permission_classes = [AllowAny]
-    serializer_class = MessageSerializer
-
-    def get(self, request):
-        return Response(
-            {"message": "Thank you. If you paid, your ticket is on its way by email."}
-        )
 
 
 class StripeWebhookView(APIView):

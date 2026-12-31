@@ -1,0 +1,5 @@
+{% autoescape off %}Show the attached QR codes at the entrance, one per person. The ticket codes are:
+{% for ticket in tickets %}{{ forloop.counter }}. {{ ticket.ticket_type.name }}: {{ ticket.ticket_code }}
+{% endfor %}
+Anyone who has a code can use that ticket, so only share it with your own guests.
+{% endautoescape %}

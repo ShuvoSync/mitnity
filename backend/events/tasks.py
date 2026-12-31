@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
-from events.models import Registration
+from events.models import Order
 from events.tickets import qr_png
 
 RETRY = {
@@ -14,79 +14,96 @@ RETRY = {
 }
 
 
-def _get(registration_id):
-    return Registration.objects.select_related("event").get(id=registration_id)
+def _get(order_id, status=None):
+    """None if the order has moved on, so that no outdated email is sent."""
+    order = Order.objects.select_related("event").filter(id=order_id).first()
+    if order and status and order.status != status:
+        return None
+    return order
 
 
-def _send(registration, template, subject, *, with_qr=False):
-    event = registration.event
+def _send(order, template, subject, *, with_tickets=False):
+    if order is None:
+        return
+    event = order.event
+    tickets = []
+    if with_tickets:
+        tickets = list(order.tickets.filter(status="joined").select_related("ticket_type"))
+        if not tickets:
+            return
     context = {
-        "registration": registration,
+        "order": order,
         "event": event,
-        "pay_link": f"{settings.PUBLIC_URL}/pay/{registration.ticket_code}/",
-        "pay_before": event.in_local_time(registration.reserved_until),
+        "items": order.items.select_related("ticket_type"),
+        "tickets": tickets,
+        "link": f"{settings.ORDER_PAGE_URL}/{order.code}/",
+        "pay_before": event.in_local_time(order.reserved_until),
     }
     message = EmailMultiAlternatives(
         subject=f"{subject}: {event.title}",
         body=render_to_string(f"events/{template}.txt", context),
         from_email=settings.DEFAULT_FROM_EMAIL,
-        to=[registration.email],
+        to=[order.email],
     )
     message.attach_alternative(
         render_to_string(f"events/{template}.html", context), "text/html"
     )
-    if with_qr:
-        message.attach("ticket.png", qr_png(registration.ticket_code), "image/png")
+    for number, ticket in enumerate(tickets, start=1):
+        message.attach(f"ticket-{number}.png", qr_png(ticket.ticket_code), "image/png")
     message.send()
 
 
-# Tasks receive only an ID, so no personal data or ticket code sits in the queue.
+# Tasks receive only an ID, so no personal data or codes sit in the queue.
 
 
 @shared_task(**RETRY)
-def send_ticket_email(registration_id):
-    registration = _get(registration_id)
-    if registration.status == Registration.Status.JOINED:
-        _send(registration, "ticket", "Your ticket", with_qr=True)
+def send_confirm_email(order_id):
+    _send(_get(order_id, Order.Status.NEW), "confirm", "Confirm your tickets")
 
 
 @shared_task(**RETRY)
-def send_payment_email(registration_id):
-    registration = _get(registration_id)
-    if registration.status == Registration.Status.PENDING:
-        _send(registration, "payment", "Pay for your ticket")
+def send_offer_email(order_id):
+    _send(_get(order_id, Order.Status.PAYING), "offer", "A place is free")
 
 
 @shared_task(**RETRY)
-def send_waitlist_email(registration_id):
-    registration = _get(registration_id)
-    if registration.status == Registration.Status.WAITING:
-        _send(registration, "waitlist", "You are on the waiting list")
+def send_waitlist_email(order_id):
+    _send(
+        _get(order_id, Order.Status.WAITING), "waitlist", "You are on the waiting list"
+    )
 
 
 @shared_task(**RETRY)
-def send_reminder_email(registration_id):
-    registration = _get(registration_id)
-    if registration.status == Registration.Status.JOINED:
-        _send(registration, "reminder", "Reminder", with_qr=True)
+def send_tickets_email(order_id):
+    _send(
+        _get(order_id, Order.Status.CONFIRMED),
+        "tickets",
+        "Your tickets",
+        with_tickets=True,
+    )
 
 
 @shared_task(**RETRY)
-def send_change_email(registration_id):
-    registration = _get(registration_id)
-    if registration.status == Registration.Status.JOINED:
-        _send(registration, "changed", "New details")
+def send_reminder_email(order_id):
+    _send(
+        _get(order_id, Order.Status.CONFIRMED), "reminder", "Reminder", with_tickets=True
+    )
 
 
 @shared_task(**RETRY)
-def send_cancellation_email(registration_id):
-    _send(_get(registration_id), "cancelled", "Cancelled")
+def send_change_email(order_id):
+    _send(_get(order_id, Order.Status.CONFIRMED), "changed", "New details")
 
 
 @shared_task(**RETRY)
-def send_refund_email(registration_id):
+def send_cancellation_email(order_id):
+    _send(_get(order_id), "cancelled", "Cancelled")
+
+
+@shared_task(**RETRY)
+def send_refund_email(order_id):
     """For money that arrived when no place could be given."""
-    _send(_get(registration_id), "refunded", "Your payment will be refunded")
+    _send(_get(order_id), "refunded", "Your payment will be refunded")
 
 
 # Started by the clock, see core/settings/schedule.py
@@ -94,13 +111,13 @@ def send_refund_email(registration_id):
 
 @shared_task(ignore_result=True)
 def update_places():
-    from events import services
+    from events import orders
 
-    services.update_places()
+    orders.update_places()
 
 
 @shared_task(ignore_result=True)
 def send_reminders():
-    from events import services
+    from events import orders
 
-    services.send_reminders()
+    orders.send_reminders()

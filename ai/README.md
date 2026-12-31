@@ -18,8 +18,8 @@ to send the update and what is done so far.
 <!-- maps -->
 - `ai/accounts.md`: users, profiles, passwords, event limits
 - `ai/communication.md`: sending verification email and SMS
-- `ai/core.md`: settings, feature switches, errors, uploads, queue
-- `ai/events.md`: events, guests, tickets, check-in
+- `ai/core.md`: settings, feature switches, errors, uploads, queue, health
+- `ai/events.md`: events, search, ticket types, orders, tickets, waiting list, check-in
 - `ai/payments.md`: paid tickets through Stripe, refunds, sales
 - `ai/verification.md`: codes sent by email and SMS
 <!-- /maps -->
@@ -43,7 +43,7 @@ Change `backend/events/**` for the job:
 | Email and SMS codes | `backend/verification/**,backend/communication/**` |
 | Settings, errors, security | `backend/core/**` |
 | Payments | `backend/payments/**,backend/events/**` |
-| Docker and packages | `docker/**,docker-compose.yml,backend/requirements.txt,backend/core/settings/**` |
+| Docker and packages | `docker/**,docker-compose*.yml,DEPLOY.md,backend/requirements.txt,backend/core/settings/**` |
 | Planning or questions only | leave it out |
 
 Check `upload.xml` before sharing it. It must never contain your `.env` file.

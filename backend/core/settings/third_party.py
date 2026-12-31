@@ -36,8 +36,9 @@ PUBLIC_URL = get_env("PUBLIC_URL", "http://localhost:8000").rstrip("/")
 # Stripe (for paid tickets)
 STRIPE_SECRET_KEY = get_env("STRIPE_SECRET_KEY")
 STRIPE_WEBHOOK_SECRET = get_env("STRIPE_WEBHOOK_SECRET")
-# Where guests land after paying. Point it at the frontend once there is one.
-PAYMENT_DONE_URL = get_env("PAYMENT_DONE_URL") or f"{PUBLIC_URL}/payments/done/"
+# The page behind the links in emails; the order code is added to it.
+# Point it at the frontend once there is one.
+ORDER_PAGE_URL = (get_env("ORDER_PAGE_URL") or f"{PUBLIC_URL}/go").rstrip("/")
 # DRF Spectacular Settings
 SPECTACULAR_SETTINGS = {
     "TITLE": "Mitnity API",
