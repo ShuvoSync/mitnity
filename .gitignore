@@ -16,6 +16,8 @@ media/
 staticfiles/
 .env
 .env.*
+!.env.example
+celerybeat-schedule
 
 # VSCode
 .vscode/
@@ -26,9 +28,6 @@ staticfiles/
 *.bak
 *.swp
 
-# Migrations
-backend/*/migrations/
-!backend/*/migrations/__init__.py
 
 # Node
 node_modules/
@@ -41,4 +40,3 @@ Thumbs.db
 *.tgz
 *.tar.gz
 *.egg-info/
-

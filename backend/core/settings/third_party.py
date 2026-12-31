@@ -2,42 +2,35 @@ import os
 from dotenv import load_dotenv
 from .base import get_env
 from .cache import REDIS_BASE_URL, REDIS_PASSWORD, REDIS_HOST, REDIS_PORT
-
 # Load environment variables
 load_dotenv()
-
 # CORS Settings
-CORS_ALLOWED_ORIGINS = get_env("CORS_ALLOWED_ORIGINS", "").split(",") or []
+CORS_ALLOWED_ORIGINS = [o.strip() for o in get_env("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
 CORS_ALLOW_CREDENTIALS = True
-CSRF_TRUSTED_ORIGINS = get_env("CSRF_TRUSTED_ORIGINS", "").split(",") or []
-
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in get_env("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 # Email Configuration
 EMAIL_BACKEND = get_env(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
 EMAIL_HOST = get_env("EMAIL_HOST")
-EMAIL_PORT = get_env("EMAIL_PORT")
+EMAIL_PORT = get_env("EMAIL_PORT", 587, cast=int)
 EMAIL_USE_TLS = get_env("EMAIL_USE_TLS", "True") == "True"
 EMAIL_HOST_USER = get_env("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = get_env("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = get_env("DEFAULT_FROM_EMAIL", "noreply@example.com")
-
-
 # Celery Configuration
 CELERY_BROKER_URL = f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0"
 CELERY_RESULT_BACKEND = f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0"
-
 CELERY_BROKER_TRANSPORT_OPTIONS = {
     "password": REDIS_PASSWORD,
 }
-
 CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = CELERY_BROKER_TRANSPORT_OPTIONS
-
+# Fail fast instead of hanging a request when Redis is down
+CELERY_TASK_PUBLISH_RETRY = False
 # Twilio (for SMS)
 TWILIO_ACCOUNT_SID = get_env("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = get_env("TWILIO_AUTH_TOKEN")
 TWILIO_PHONE_NUMBER = get_env("TWILIO_PHONE_NUMBER")
-
 # DRF Spectacular Settings
 SPECTACULAR_SETTINGS = {
     "TITLE": "Mitnity API",

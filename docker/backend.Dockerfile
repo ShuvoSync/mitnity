@@ -29,7 +29,7 @@ COPY backend /app/backend/
 # Expose port 8000 on the container to the host machine
 EXPOSE 8000
 # Collect static files for production
-RUN python backend/manage.py collectstatic --noinput
+RUN DJANGO_SECRET_KEY=build-only python backend/manage.py collectstatic --noinput
 
 # CMD ["gunicorn", "backend.wsgi:application", "--bind", "0.0.0.0:8000"]
-CMD ["python backend/manage.py runserver 0.0.0.0:8000"]
+CMD ["python", "backend/manage.py", "runserver", "0.0.0.0:8000"]

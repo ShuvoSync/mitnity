@@ -63,9 +63,9 @@ docker-compose logs -f
 
 ### Run Django Management Commands (e.g., migrations)
 ```bash
-docker-compose exec backend python manage.py makemigrations
-docker-compose exec backend python manage.py migrate
-docker-compose exec backend python manage.py createsuperuser
+docker-compose exec backend python backend/manage.py makemigrations
+docker-compose exec backend python backend/manage.py migrate
+docker-compose exec backend python backend/manage.py createsuperuser
 ```
 
 ### Open a Shell in the Backend Container
@@ -80,6 +80,37 @@ docker-compose build backend
 
 ---
 
+### Run the Tests
+```bash
+docker-compose exec backend python backend/manage.py test accounts
+```
+Tests need `DJANGO_DEBUG=True`, Postgres and Redis.
+
+---
+
+## Auth API
+All requests are `POST` with JSON unless noted.
+
+| Step | URL | Body |
+|---|---|---|
+| Register | `/register/` | `email` or `phone`, `password`, `re_password` |
+| Verify account | `/auth/account-verify/` | `verification_id`, `code` |
+| Log in | `/login/` | `email` or `phone`, `password` |
+| Refresh login | `/token/refresh/` | `refresh` |
+| Log out | `/logout/` | `refresh` |
+| Forgot password | `/auth/reset-password/` | `email` or `phone` |
+| Check reset code | `/auth/reset-password/verify/` | `verification_id`, `code` (returns `reset_token`) |
+| Set new password | `/auth/reset-password/confirm/` | `reset_token`, `new_password`, `re_new_password` |
+| Change password (`PUT`) | `/change-password/` | `old_password`, `new_password`, `re_new_password` |
+| Change email | `/auth/email/change/` | `new_email` |
+| Confirm new email | `/auth/email/change/verify/` | `verification_id`, `code` |
+| Change phone | `/auth/phone/change/` | `new_phone` |
+| Confirm new phone | `/auth/phone/change/verify/` | `verification_id`, `code` |
+
+Add `resend/` to any verify URL to get a new code (send `verification_id`).
+
+---
+
 ## 3. Accessing Services
 - **Backend API:** http://localhost:8000/
 - **pgAdmin:** http://localhost:5050/ (login with credentials from your `.env`)
@@ -91,7 +122,7 @@ docker-compose build backend
 - Update your `.env` file for secrets and DB credentials.
 - Static files can be collected with:
   ```bash
-  docker-compose exec backend python manage.py collectstatic
+  docker-compose exec backend python backend/manage.py collectstatic
   ```
 - If you add new dependencies, rebuild the backend:
   ```bash
