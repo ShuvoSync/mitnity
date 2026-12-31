@@ -2,7 +2,7 @@
 <html>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
 <p>Hello {{ registration.name }},</p>
-<p>The organizer has cancelled <strong>{{ event.title }}</strong>, planned for {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }}). Your ticket is no longer valid.</p>
+<p>The organizer has cancelled <strong>{{ event.title }}</strong>, planned for {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }}). Your ticket is no longer valid.{% if event.is_paid %} If you paid, you will get your money back in full.{% endif %}</p>
 <p>The Mitnity Team</p>
 </body>
 </html>

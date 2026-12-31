@@ -82,7 +82,7 @@ docker-compose build backend
 
 ### Run the Tests
 ```bash
-docker-compose exec backend python backend/manage.py test accounts events core
+docker-compose exec backend python backend/manage.py test accounts events payments core
 ```
 Tests need `DJANGO_DEBUG=True`, Postgres and Redis.
 
@@ -118,14 +118,34 @@ Add `resend/` to any verify URL to get a new code (send `verification_id`).
 | Organizer | List or create | `GET` / `POST /events/` |
 | Organizer | View, edit, delete a draft | `GET` / `PATCH` / `DELETE /events/<id>/` |
 | Organizer | Publish or cancel | `POST /events/<id>/publish/`, `POST /events/<id>/cancel/` |
-| Organizer | Guest list | `GET /events/<id>/guests/` |
-| Organizer | Check in a guest | `POST /events/<id>/check-in/` with `ticket_code` |
+| Organizer | List or add helpers | `GET` / `POST /events/<id>/helpers/` with `email` |
+| Organizer | Remove a helper | `DELETE /events/<id>/helpers/<helper_id>/` |
+| Organizer | Guest list as CSV | `GET /events/<id>/guests/export/` |
+| Organizer | Ticket sales | `GET /events/<id>/sales/` |
+| Helper | Events I help at | `GET /events/helping/` |
+| Organizer, helper | Guest list | `GET /events/<id>/guests/`, optional `?search=`, `?status=`, `?checked_in=true` |
+| Organizer, helper | Check in a guest | `POST /events/<id>/check-in/` with `ticket_code` or `guest_id` |
 | Guest | Event page | `GET /e/<slug>/` |
 | Guest | Join | `POST /e/<slug>/join/` with `name`, `email` |
+| Guest | Join the waiting list of a full event | `POST /e/<slug>/waitlist/` with `name`, `email` |
+| Guest | Pay (link in the email) | `GET /pay/<code>/` |
 | Guest | View or cancel a ticket | `GET /tickets/<code>/`, `POST /tickets/<code>/cancel/` |
 
 To create an event, send `title`, `starts_at` and `ends_at`. Optional:
-`description`, `venue`, `timezone`, `capacity`, `cover_image`.
+`description`, `venue`, `timezone`, `capacity`, `cover_image`, `price`, `currency`.
+
+A helper needs a verified account with the same email. Tell them yourself; no
+email is sent.
+
+### Turning on paid tickets
+1. Create a Stripe account and copy the **test** secret key into `STRIPE_SECRET_KEY`.
+2. In Stripe, add a webhook to `https://<your-api>/payments/webhook/` for the event
+   `checkout.session.completed`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+   On your own computer use `stripe listen --forward-to localhost:8000/payments/webhook/`,
+   which prints a secret.
+3. Set `PUBLIC_URL` to the address of the API, set `FEATURE_PAYMENTS=True`, restart.
+4. Buy a ticket with card `4242 4242 4242 4242`, then cancel it and check the refund.
+5. Only then use the live key and a live webhook.
 
 How the code is organized: see `ARCHITECTURE.md`.
 

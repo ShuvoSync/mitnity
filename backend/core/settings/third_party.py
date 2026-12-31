@@ -31,6 +31,13 @@ CELERY_TASK_PUBLISH_RETRY = False
 TWILIO_ACCOUNT_SID = get_env("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = get_env("TWILIO_AUTH_TOKEN")
 TWILIO_PHONE_NUMBER = get_env("TWILIO_PHONE_NUMBER")
+# The address of this API, used for links in emails
+PUBLIC_URL = get_env("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+# Stripe (for paid tickets)
+STRIPE_SECRET_KEY = get_env("STRIPE_SECRET_KEY")
+STRIPE_WEBHOOK_SECRET = get_env("STRIPE_WEBHOOK_SECRET")
+# Where guests land after paying. Point it at the frontend once there is one.
+PAYMENT_DONE_URL = get_env("PAYMENT_DONE_URL") or f"{PUBLIC_URL}/payments/done/"
 # DRF Spectacular Settings
 SPECTACULAR_SETTINGS = {
     "TITLE": "Mitnity API",

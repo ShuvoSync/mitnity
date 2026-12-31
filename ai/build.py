@@ -1,15 +1,12 @@
 """
 Writes the short code maps in this folder. Run after changing code:
-
     python ai/build.py
-
 The maps are made from the code itself, so they cannot describe something that
 is not there. Uses only the Python standard library.
 """
 import ast
 import re
 from pathlib import Path
-
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 BACKEND = ROOT / "backend"
@@ -29,7 +26,7 @@ PURPOSE = {
     "verification": "codes sent by email and SMS",
     "communication": "sending verification email and SMS",
     "events": "events, guests, tickets, check-in",
-    "payments": "empty, switched off",
+    "payments": "paid tickets through Stripe, refunds, sales",
 }
 
 

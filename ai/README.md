@@ -20,6 +20,7 @@ to send the update and what is done so far.
 - `ai/communication.md`: sending verification email and SMS
 - `ai/core.md`: settings, feature switches, errors, uploads, queue
 - `ai/events.md`: events, guests, tickets, check-in
+- `ai/payments.md`: paid tickets through Stripe, refunds, sales
 - `ai/verification.md`: codes sent by email and SMS
 <!-- /maps -->
 

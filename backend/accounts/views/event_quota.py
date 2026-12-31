@@ -1,5 +1,4 @@
 from rest_framework import generics, permissions
-
 from accounts.models import EventQuota
 from accounts.permissions import IsVerifiedUser
 from accounts.serializers import EventQuotaSerializer

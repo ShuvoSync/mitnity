@@ -1,0 +1,11 @@
+{% autoescape off %}Hello {{ registration.name }},
+
+You are on the waiting list for {{ event.title }}.
+
+When: {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})
+{% if event.venue %}Where: {{ event.venue }}
+{% endif %}
+If a place becomes free, we will email you {% if event.is_paid %}a link to pay for it{% else %}your ticket{% endif %}. To leave the list, use this code:
+{{ registration.ticket_code }}
+
+The Mitnity Team{% endautoescape %}

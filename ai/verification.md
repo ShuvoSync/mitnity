@@ -61,7 +61,7 @@ class VerificationCodeSerializer(VerificationIdSerializer, CodeSerializer)
 class EmptySerializer(Serializer)
 
 ## backend/verification/services.py
-# The only place that creates, sends and checks verification codes.
+# The only place that creates, sends and checks verification codes. start() create a verification and send its code res...
 RESET_SALT = 'mitnity.password-reset'
 def _setting(name)
 def _hash(verification_id, code)

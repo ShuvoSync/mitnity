@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ registration.name }},
+
+A place is kept for you at {{ event.title }}.
+
+When: {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})
+{% if event.venue %}Where: {{ event.venue }}
+{% endif %}Price: {{ event.price }} {{ event.currency }}
+
+Pay before {{ pay_before|date:"l, j F Y, H:i" }} ({{ event.timezone }}), otherwise the place goes to someone else:
+{{ pay_link }}
+
+Your ticket arrives by email after you pay. This link is only for you.
+
+The Mitnity Team{% endautoescape %}
