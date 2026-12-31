@@ -1,0 +1,4 @@
+# Windows must not change the line endings of files that run inside containers.
+*.sh text eol=lf
+Caddyfile text eol=lf
+*.Dockerfile text eol=lf

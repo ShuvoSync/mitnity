@@ -77,6 +77,10 @@ Done (the first upload did not start; the update with item 4 fixed that):
 6. Live server with HTTPS and daily backups (`DEPLOY.md`), tests on GitHub
 7. API under `/api/v1/`, cleanup of unused and duplicate code, first migrations of
    `accounts` and `verification`
+8. The compose files work with Docker and Podman. The owner uses **Podman**, others use
+   Docker. He wants only the two ways in `README.md` (plain Python, and compose): do not
+   add another start script. He has `podman-docker`, so give everyone `docker compose ...`
+   (with a space: `docker-compose` does not exist there)
 
 Next (keep every design close to the one chosen by the owner):
 1. Frontend: login, create event, search, event page, order page, QR scanner
@@ -86,5 +90,6 @@ Next (keep every design close to the one chosen by the owner):
 3. Event websites: templates, custom domains. Discount codes
 4. Social login (parked, see the warning in its settings file), push
 
-Not tested yet: the containers themselves, GitHub's test run, real email, real SMS and a
+Tested with Podman 4.9 as root, using stand-in images. Not tested yet: the real images,
+Podman without root, Docker, GitHub's test run, real email, real SMS and a
 real Stripe account.

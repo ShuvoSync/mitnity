@@ -4,7 +4,7 @@
 set -eu
 KEEP_DAYS="${KEEP_DAYS:-14}"
 FOLDER="${FOLDER:-/backups}"
-MEDIA="${MEDIA:-/media}"
+MEDIA="${MEDIA:-/uploads}"
 
 backup() {
     name="$(date +%Y-%m-%d_%H%M%S)"
