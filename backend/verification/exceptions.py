@@ -1,40 +1,26 @@
-class VerificationError(Exception):
-    """Base exception for verification-related errors"""
-    def __init__(self, message, code=None):
-        super().__init__(message)
-        self.code = code
+from rest_framework import status
+from rest_framework.exceptions import APIException
 
-class VerificationExpiredError(VerificationError):
-    """Raised when a verification code has expired"""
-    def __init__(self, message="Verification code has expired"):
-        super().__init__(message, code="expired")
 
-class VerificationLockedError(VerificationError):
-    """Raised when verification is locked due to too many attempts"""
-    def __init__(self, message="Account locked due to too many attempts"):
-        super().__init__(message, code="locked")
+class VerificationError(APIException):
+    """DRF turns this into a JSON response, so views do not need try/except."""
 
-class InvalidVerificationCodeError(VerificationError):
-    """Raised when an invalid verification code is provided"""
-    def __init__(self, message="Invalid verification code"):
-        super().__init__(message, code="invalid_code")
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "Verification failed."
+    default_code = "verification_error"
 
-class AlreadyVerifiedError(VerificationError):
-    """Raised when attempting to verify an already verified instance"""
-    def __init__(self, message="Already verified"):
-        super().__init__(message, code="already_verified")
+
+class InvalidCodeError(VerificationError):
+    default_detail = "Invalid or expired code."
+    default_code = "invalid_code"
+
+
+class TooManyAttemptsError(VerificationError):
+    default_detail = "Too many wrong attempts. Please request a new code."
+    default_code = "too_many_attempts"
+
 
 class RateLimitError(VerificationError):
-    """Raised when rate limits are exceeded"""
-    def __init__(self, message="Rate limit exceeded. Please try again later"):
-        super().__init__(message, code="rate_limited")
-
-class InvalidIdentifierError(VerificationError):
-    """Raised when an invalid identifier (email/phone) is provided"""
-    def __init__(self, message="Invalid identifier provided"):
-        super().__init__(message, code="invalid_identifier")
-
-class DuplicateIdentifierError(VerificationError):
-    """Raised when attempting to verify a duplicate identifier"""
-    def __init__(self, message="This identifier is already in use"):
-        super().__init__(message, code="duplicate_identifier") 
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    default_detail = "Too many codes requested. Please try again later."
+    default_code = "rate_limited"

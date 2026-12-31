@@ -1,0 +1,14 @@
+Your Verification Code
+
+Hello,
+
+Your verification code for {{ purpose|lower }} is:
+
+{{ code }}
+
+This code will expire in {{ minutes }} minutes.
+
+If you did not request this code, please ignore this email.
+
+Best regards,
+The Mitnity Team

@@ -13,6 +13,4 @@ node_modules/
 Thumbs.db
 media/
 staticfiles/
-backend/*/migrations/
-!backend/*/migrations/__init__.py
 *.egg-info/

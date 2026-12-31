@@ -1,53 +1,53 @@
 from django.urls import path
+from rest_framework_simplejwt.views import TokenRefreshView
+
+from verification.choices import VerificationPurpose
+from verification.views import ConfirmByBodyView, ResendByBodyView
+
 from .views import (
+    ChangeEmailView,
+    ChangePasswordView,
+    ChangePhoneView,
+    EventQuotaView,
+    ForgotPasswordView,
     LoginView,
+    LogoutView,
+    RegistrationView,
+    ResetPasswordView,
     UserDetailView,
     UserProfileView,
-    RegistrationView,
-    LogoutView,
-    # GoogleLogin,
-    # FacebookLogin,
-    ChangePasswordView,
-    ForgotPasswordView,
-    ResetPasswordView,
-    EventQuotaView,
-)
-from .views.password import (
-    RequestPasswordResetView,
-    VerifyPasswordResetView,
-    ResendPasswordResetView
-)
-from .views.email_phone import (
-    VerifyEmailView,
-    ResendEmailVerificationView,
-    ChangeEmailView
 )
 
-app_name = 'accounts'
+app_name = "accounts"
+
+
+def verify_urls(prefix, name, purpose):
+    """The verify and resend URLs that every code flow needs."""
+    options = {"purposes": [purpose]}
+    return [
+        path(prefix, ConfirmByBodyView.as_view(**options), name=f"verify_{name}"),
+        path(f"{prefix}resend/", ResendByBodyView.as_view(**options), name=f"resend_{name}"),
+    ]
+
 
 urlpatterns = [
     path("register/", RegistrationView.as_view(), name="register"),
     path("login/", LoginView.as_view(), name="user-login"),
+    path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("logout/", LogoutView.as_view(), name="user-logout"),
     path("user-details/", UserDetailView.as_view(), name="user-detail"),
     path("profile/", UserProfileView.as_view(), name="user-profile"),
-    # path("auth/google/", GoogleLogin.as_view(), name="google_login"),
-    # path("auth/facebook/", FacebookLogin.as_view(), name="fb_login"),
-    path("change-password/", ChangePasswordView.as_view(), name="change-password"),
-    path("forgot-password/", ForgotPasswordView.as_view(), name="forgot-password"),
-    path("reset-password/", ResetPasswordView.as_view(), name="reset-password"),
     path("event-quota/", EventQuotaView.as_view(), name="event-quota"),
-    # Account verification flow
-    path('auth/account-verify/', VerifyEmailView.as_view(), name='verify_account'),
-    path('auth/account-verify/resend/', ResendEmailVerificationView.as_view(), name='resend_account_verification'),
-    
-    # Password reset flow
-    path('auth/reset-password/', RequestPasswordResetView.as_view(), name='request_password_reset'),
-    path('auth/reset-password/verify/', VerifyPasswordResetView.as_view(), name='verify_password_reset'),
-    path('auth/reset-password/verify/resend/', ResendPasswordResetView.as_view(), name='resend_password_reset'),
-    
-    # Email change flow (for logged-in users)
-    path('auth/email/change/', ChangeEmailView.as_view(), name='request_email_change'),
-    path('auth/email/change/verify/', VerifyEmailView.as_view(), name='verify_email_change'),
-    path('auth/email/change/verify/resend/', ResendEmailVerificationView.as_view(), name='resend_email_change'),
+    path("change-password/", ChangePasswordView.as_view(), name="change-password"),
+    # Account verification
+    *verify_urls("auth/account-verify/", "account", VerificationPurpose.ACCOUNT_VERIFY),
+    # Password reset: request, verify the code, then confirm with reset_token
+    path("auth/reset-password/", ForgotPasswordView.as_view(), name="request_password_reset"),
+    *verify_urls("auth/reset-password/verify/", "password_reset", VerificationPurpose.FORGOT_PASSWORD),
+    path("auth/reset-password/confirm/", ResetPasswordView.as_view(), name="confirm_password_reset"),
+    # Email and phone change
+    path("auth/email/change/", ChangeEmailView.as_view(), name="request_email_change"),
+    *verify_urls("auth/email/change/verify/", "email_change", VerificationPurpose.EMAIL_CHANGE),
+    path("auth/phone/change/", ChangePhoneView.as_view(), name="request_phone_change"),
+    *verify_urls("auth/phone/change/verify/", "phone_change", VerificationPurpose.PHONE_CHANGE),
 ]
