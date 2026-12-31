@@ -42,5 +42,5 @@ Thumbs.db
 *.egg-info/
 upload.xml
 *.rdb
-new_extracted_folder/
+mitnity_update/
 mitnity-*.zip

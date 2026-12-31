@@ -4,7 +4,6 @@ from rest_framework.exceptions import APIException
 
 class EventError(APIException):
     """A rule was broken. DRF turns this into a JSON response."""
-
     status_code = status.HTTP_409_CONFLICT
     default_detail = "This is not possible for this event."
     default_code = "event_error"
@@ -24,6 +23,11 @@ class EventClosedError(EventError):
 class EventFullError(EventError):
     default_detail = "This event is full."
     default_code = "event_full"
+
+
+class EventNotFullError(EventError):
+    default_detail = "There are free places. Please join instead."
+    default_code = "event_not_full"
 
 
 class AlreadyCheckedInError(EventError):

@@ -1,0 +1,10 @@
+{% autoescape off %}Hello {{ registration.name }},
+
+The organizer changed the details of {{ event.title }}. It is now:
+
+When: {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }})
+{% if event.venue %}Where: {{ event.venue }}
+{% endif %}
+Your ticket is still valid.
+
+The Mitnity Team{% endautoescape %}

@@ -1,6 +1,5 @@
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
-
 from accounts.serializers import EmailChangeSerializer, PhoneChangeSerializer
 from verification import services
 from verification.choices import VerificationMethod, VerificationPurpose
@@ -9,7 +8,6 @@ from verification.views import sent_response
 
 class ChangeContactView(generics.GenericAPIView):
     """Send a code to the new contact. The change happens once it is confirmed."""
-
     permission_classes = [IsAuthenticated]
     method = purpose = field = None
 

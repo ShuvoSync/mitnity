@@ -150,7 +150,7 @@ class UserSerializer(ModelSerializer)
 
 ## backend/accounts/services.py
 # What other apps may ask of accounts. They call these, not the models.
-def use_event_slot(user)  # Count one new event. Returns False if the limit is reached.
+def use_event_slot(user)  # Count one new event. Returns False if the limit is reached. Call inside a transaction: the row stays locked until it ...
 def release_event_slot(user)  # Give a slot back. Call inside a transaction.
 
 ## backend/accounts/tests.py

@@ -61,8 +61,13 @@ SESSION_CACHE_ALIAS = 'default'
 RATELIMIT_CACHE_PREFIX = f'{REDIS_KEY_PREFIX}ratelimit:'
 
 ## backend/core/settings/features.py
-# On/off switches. Change one in .env, for example FEATURE_EVENTS=False.
+# On/off switches. Change one in .env, for example FEATURE_EVENTS=False. A switched-off feature has no URLs, so nobody ...
 FEATURES = {'events': get_env('FEATURE_EVENTS', 'True', cast=bool), 'payments': get_env('FEATURE_P...
+
+## backend/core/settings/schedule.py
+# Work that starts by the clock. The celery_beat container runs it.
+CELERY_BEAT_SCHEDULE = {'retry-refunds': {'task': 'payments.tasks.retry_refunds', 'schedule': 60 * 60}}
+if FEATURES['events']: ...
 
 ## backend/core/settings/security.py
 AUTH_USER_MODEL = 'accounts.User'
@@ -91,6 +96,10 @@ CELERY_TASK_PUBLISH_RETRY = False
 TWILIO_ACCOUNT_SID = get_env('TWILIO_ACCOUNT_SID')
 TWILIO_AUTH_TOKEN = (hidden)
 TWILIO_PHONE_NUMBER = get_env('TWILIO_PHONE_NUMBER')
+PUBLIC_URL = get_env('PUBLIC_URL', 'http://localhost:8000').rstrip('/')
+STRIPE_SECRET_KEY = (hidden)
+STRIPE_WEBHOOK_SECRET = (hidden)
+PAYMENT_DONE_URL = get_env('PAYMENT_DONE_URL') or f'{PUBLIC_URL}/payments/done/'
 
 ## backend/core/tests.py
 switch controls urls; crash is traceable but hides details; login is rate limited and header cannot bypass it

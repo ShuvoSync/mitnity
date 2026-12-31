@@ -6,8 +6,8 @@
 | `accounts` | Users, profiles, passwords, event limits |
 | `verification` | Codes sent by email and SMS |
 | `communication` | Sending verification email and SMS |
-| `events` | Events, guests, tickets, check-in |
-| `payments` | Empty, switched off |
+| `events` | Events, guests, tickets, waiting list, helpers, check-in |
+| `payments` | Paid tickets through Stripe, refunds, sales. Off until you add Stripe keys |
 
 ## Inside an app
 
@@ -19,6 +19,7 @@
 | `services.py` | **All rules and database changes** |
 | `models.py` | Tables |
 | `tasks.py` | Slow work done in the background |
+| `stripe_api.py` | Only in `payments`: the one file that talks to Stripe |
 | `exceptions.py` | Errors the user may see |
 | `tests.py` | Proof that it works |
 
@@ -27,6 +28,21 @@ A request always goes: `urls -> views -> serializers -> services -> models`.
 When one app needs another to do something, it calls that app's `services.py`
 and does not change its tables. Example: `events` calls
 `accounts.services.use_event_slot()`.
+
+## Timed work
+
+`core/settings/schedule.py` lists what runs by the clock. The `celery_beat`
+container starts it and `celery_worker` does it. **Both must run**, otherwise
+there are no reminders and unpaid places are never freed.
+
+## How a paid ticket works
+
+1. The guest joins. A place is kept for 1 hour (`pending`) and a link is emailed.
+2. `/pay/<code>/` sends the guest to Stripe's page. Card details never reach us.
+3. Stripe calls `/payments/webhook/`. **Only this gives the ticket**, never the
+   page the guest sees after paying.
+4. If the place is gone by then, or the guest paid twice, the money goes back.
+5. Cancelling a ticket before the event starts, or the whole event, refunds in full.
 
 ## Finding an error
 
@@ -52,7 +68,10 @@ If a feature causes trouble when live, switch it off the same way.
 ## Security rules to keep
 
 - Views need login by default. Public ones must say `AllowAny`.
-- Get events only through `events_managed_by(user)`, never `Event.objects.get(id=...)`.
+- Get events only through `events_managed_by(user)`, or `events_open_at_door_to(user)`
+  for the guest list and check-in. Never `Event.objects.get(id=...)`.
+- Lock the event first (`lock_event`), before guest or payment rows.
+- Never give a ticket or change a payment without a signed Stripe message.
 - List fields one by one in serializers. Never use `fields = "__all__"`.
 - Give login, code and join views a `throttle_scope`.
 - Never log codes, passwords or tokens.

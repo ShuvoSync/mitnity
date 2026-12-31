@@ -17,7 +17,8 @@ only the default way of working.
 One zip with exactly this inside:
 
 ```
-new_extracted_folder/
+mitnity_update/
+    apply_update.py  an exact copy of ai/apply_update.py
     README.md      steps for the owner
     update.json    {"needs": [...], "delete": [...]}
     files/         every new or changed file, complete, in the project's layout
@@ -30,14 +31,17 @@ new_extracted_folder/
 - Only one update at a time. If an earlier one was not installed yet, send one
   new zip that contains both.
 
-The owner extracts it next to `backend/` and runs `python ai/apply_update.py`,
-which deletes, copies and then removes `new_extracted_folder`. Do not write a
-new install script.
+The owner commits, extracts the zip next to `backend/` and runs
+`python mitnity_update/apply_update.py`, which checks, deletes, copies and then
+removes `mitnity_update`. **Always put the script in the zip**, copied from
+`ai/apply_update.py`; do not write a different one. If that file is not in the
+upload, ask for it.
 
-`new_extracted_folder/README.md` must have, in this order: what the update does,
+`mitnity_update/README.md` must be thorough and have, in this order: what the update does,
 files it deletes, commands to install, commands to test, how to undo, and any
 new `.env` values. Say clearly if the database must be reset, and give a backup
-command first.
+command first. Put the commands to run after installing between `<!-- next -->` and
+`<!-- /next -->`; the script prints them.
 
 If you cannot make a zip, give each file complete in its own code block with its
 path above it, then the list of files to delete.
@@ -62,15 +66,20 @@ Ask at most one question, at the end.
 Product: an event platform, starting with free events. Paid tickets and event
 websites with custom domains come later.
 
-Done:
+Done (the first upload did not start; the update with item 4 fixed that):
 1. Login, verification codes, password reset, email and phone change
 2. Events: create, publish, join, QR ticket by email, guest list, check-in
 3. Feature switches, error IDs, request limits, AI maps
+4. Event day: helpers, guest search and CSV, reminders, change emails. Waiting
+   list. Paid tickets through Stripe with refunds (switched off until keys are set)
 
 Next:
 1. Frontend: login, create event, event page, QR scanner (framework not chosen yet)
-2. Paid tickets (first country and payment company not chosen yet)
+2. Payouts to organizers. All ticket money now goes to one Stripe account, the owner's
 3. Event websites: templates, RSVP, custom domains
 4. Social login (parked, see the warning in its settings file), push, production setup
 
-Not tested yet: Docker, real email and real SMS sending.
+The owner creates the first migrations of `accounts` and `verification`. Until
+they are in the project, `migrate` and the tests cannot work.
+
+Not tested yet: Docker, real email, real SMS and a real Stripe account.
