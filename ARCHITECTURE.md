@@ -30,6 +30,30 @@ When one app needs another to do something, it calls that app's `services.py`
 and does not change its tables. Example: `events` calls
 `accounts.services.lock_event_limit()`.
 
+## The website (`frontend/`)
+
+Next.js with TypeScript. One folder for each job, so an error is fast to find:
+
+| Folder in `frontend/src` | Job |
+|---|---|
+| `app/` | One folder for each address. These files are short: they only choose what to show |
+| `features/` | The real pages: `home`, `events`, `orders`, `account`, `organizer`, `door` |
+| `parts/` | One component for each part of `design/DESIGN.md`. No rules of the product |
+| `lib/` | Small helpers: dates, money, links, error words, types of the API |
+| `server/` | Runs only on the server: calls the API, keeps the login |
+| `proxy.ts` | Security header, and "log in first" |
+
+```
+browser -> /bff/events -> frontend/src/app/bff -> Django /api/v1/events/
+```
+
+- **The browser never sees a login token.** They are in cookies that scripts cannot read.
+  `/bff` adds them to each request and renews them. It refuses requests from other websites.
+- All rules stay in Django. The website only shows them, so the Android app gets the same rules.
+- `server/session.ts` shares renewed logins in memory: run **one** frontend container.
+- The design is copied from `design/`. Never edit `frontend/generated` or `frontend/public/pictures`.
+- New page: a folder in `app/`, the content in `features/`, built from `parts/`.
+
 ## Timed work
 
 `core/settings/schedule.py` lists what runs by the clock. The `celery_beat`
@@ -70,7 +94,8 @@ organizer does is in `events/services.py`.
 
 - Every API address starts with `/api/v1/`. Adding fields is always fine. Never remove or
   rename something in v1 that an installed app uses: add `/api/v2/` next to it.
-- The API knows nothing about the website. Both apps use the same addresses and JWT login.
+- The API knows nothing about the website. Both apps use the same addresses and JWT login; the
+  Android app calls `/api/v1/` directly.
 - `/api/schema/` describes the whole API, so TypeScript types can be made from it.
 
 ## Finding an error
@@ -101,12 +126,15 @@ If a feature causes trouble when live, switch it off the same way.
   for the guest list and check-in. Never `Event.objects.get(id=...)`.
 - Get public lists only through `events_in_search()`, so that unlisted events stay hidden.
 - Never put an order code, a ticket code or `online_url` in an answer for someone else.
+- Give a list of order codes only to the account whose proven email made them (`orders_of(user)`).
+- In the website call the API only through `lib/api.ts` (browser) or `server/` (server). Never put a
+  token in a page, and never use `dangerouslySetInnerHTML`.
 - Lock the event first (`lock_event`), before guest or payment rows.
 - Never give a ticket or change a payment without a signed Stripe message.
 - List fields one by one in serializers. Never use `fields = "__all__"`.
 - Give login, code and join views a `throttle_scope`.
 - Never log codes, passwords or tokens.
-- Keep secrets in `.env` only.
+- Keep secrets in `.env` only. The frontend container gets none of them.
 - Once a month run `pip install pip-audit && pip-audit -r backend/requirements.txt`.
 
 ## Containers: keep both Docker and Podman working

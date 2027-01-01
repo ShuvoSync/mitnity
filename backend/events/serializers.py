@@ -146,7 +146,7 @@ class PublicEventDetailSerializer(PublicEventSerializer):
     ticket_types = serializers.SerializerMethodField()
 
     class Meta(PublicEventSerializer.Meta):
-        fields = [*PublicEventSerializer.Meta.fields, "ticket_types"]
+        fields = [*PublicEventSerializer.Meta.fields, "visibility", "ticket_types"]
         read_only_fields = fields
 
     @extend_schema_field(PublicTicketTypeSerializer(many=True))
@@ -313,6 +313,25 @@ class OrderSerializer(serializers.ModelSerializer):
     def get_checkout_url(self, order) -> str | None:
         """Only after confirming an order that costs money."""
         return self.context.get("checkout_url")
+
+
+class MyOrderSerializer(serializers.ModelSerializer):
+    """For the account that owns the email of the order, so it may hold the code."""
+
+    event = PublicEventSerializer(read_only=True)
+    ticket_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = ["code", "status", "ticket_count", "event"]
+        read_only_fields = fields
+
+    def get_ticket_count(self, order) -> int:
+        """Valid tickets, or the number that was asked for if there are none yet."""
+        if order.status == Order.Status.CONFIRMED:
+            valid = Registration.Status.JOINED
+            return sum(ticket.status == valid for ticket in order.tickets.all())
+        return sum(item.quantity for item in order.items.all())
 
 
 class ConfirmOrderSerializer(serializers.Serializer):

@@ -6,6 +6,7 @@ the live server. It runs:
 | Part | Job |
 |---|---|
 | `caddy` | The only part the internet can reach. Gets the HTTPS certificate by itself, sends pictures and styles |
+| `frontend` | The website |
 | `backend` | The API, with a real web server (gunicorn) and `DEBUG` off |
 | `celery_worker` | Emails, SMS, refunds |
 | `celery_beat` | Starts timed work: reminders, waiting list, late refunds |
@@ -16,8 +17,8 @@ the live server. It runs:
 
 - A server with Ubuntu, 2 GB memory or more, and Docker with the Compose plugin,
   or Podman with `podman-docker` and `podman-compose`
-- A domain or subdomain for the API, for example `api.example.com`, whose DNS
-  A record points to the server
+- One domain or subdomain for everything, for example `example.com`, whose DNS
+  A record points to the server. The website, `/api/`, `/admin/` and `/media/` share it
 - Only ports 22, 80 and 443 open in the firewall
 - All migrations in Git, including those of `accounts` and `verification`
 
@@ -43,14 +44,15 @@ the live server. It runs:
 3. Fill in `.env`:
 
    ```
-   DOMAIN=api.example.com
-   ALLOWED_HOSTS=api.example.com
-   PUBLIC_URL=https://api.example.com
+   DOMAIN=example.com
+   ALLOWED_HOSTS=example.com
+   PUBLIC_URL=https://example.com
    DJANGO_SECRET_KEY=<secret 1>
    POSTGRES_PASSWORD=<secret 2>
    REDIS_PASSWORD=<secret 3>
-   CORS_ALLOWED_ORIGINS=https://your-frontend.example.com
-   CSRF_TRUSTED_ORIGINS=https://api.example.com
+   ORDER_PAGE_URL=https://example.com/orders
+   CORS_ALLOWED_ORIGINS=
+   CSRF_TRUSTED_ORIGINS=https://example.com
 
    EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
    EMAIL_HOST=...
@@ -71,7 +73,8 @@ the live server. It runs:
    docker compose -f docker-compose.prod.yml exec backend python backend/manage.py createsuperuser
    ```
 
-5. Open `https://api.example.com/health/`. It must say `{"status": "ok"}`.
+5. Open `https://example.com/health/`. It must say `{"status": "ok"}`. Then open
+   `https://example.com/`: that is the website.
 6. Send yourself a real ticket for a test event.
 
 ## Only with Podman
@@ -127,5 +130,6 @@ docker run --rm -v mitnity-prod_media:/media -v ./backups:/backups:z docker.io/l
 | No HTTPS or no answer | `docker compose -f docker-compose.prod.yml logs caddy`. Is the DNS record right, and are 80 and 443 open? |
 | `Bad Request (400)` | The domain is not in `ALLOWED_HOSTS` |
 | `backend` is not healthy | `... logs backend` |
+| The website says it cannot load | `... logs frontend` and `... logs backend`. `DOMAIN` must be in `ALLOWED_HOSTS` |
 | No emails | `... logs celery_worker` |
 | `BACKUP FAILED` | `... logs backup` |

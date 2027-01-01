@@ -1,0 +1,33 @@
+{
+  "name": "mitnity-frontend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "design": "node scripts/copy-design.mjs",
+    "predev": "npm run design",
+    "dev": "next dev --hostname 0.0.0.0 --port 3000",
+    "prebuild": "npm run design",
+    "build": "next build",
+    "check": "npm run design && next typegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "next": "16.5.3",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

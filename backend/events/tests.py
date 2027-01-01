@@ -357,6 +357,45 @@ class DiscoverTests(EventBase):
         self.assertEqual(self.guest.get(f"/api/v1/tickets/{code}/").data["online_url"], "")
 
 
+class MyOrdersTests(EventBase):
+    url = "/api/v1/my/orders/"
+
+    def account(self, email="guest@b.com", **extra):
+        client = APIClient()
+        client.force_authenticate(make_user(email, **extra))
+        return client
+
+    def test_shows_only_orders_of_my_proven_email(self):
+        event = self.create()
+        kind = str(event.ticket_types.get().id)
+        self.join(event, items=[{"ticket_type": kind, "quantity": 2}])
+        self.join(event, "other@b.com")
+        found = self.account().get(self.url).data
+        self.assertEqual((found["count"], found["results"][0]["ticket_count"]), (1, 2))
+        self.assertEqual(found["results"][0]["code"], self.code())
+        self.assertNotIn(self.code("other@b.com"), str(found))
+        self.guest.post(f"/api/v1/tickets/{Registration.objects.filter(email='guest@b.com').first().ticket_code}/cancel/")
+        client = APIClient()
+        client.force_authenticate(User.objects.get(email="guest@b.com"))
+        self.assertEqual(client.get(self.url).data["results"][0]["ticket_count"], 1)
+        self.guest.post(f"/api/v1/orders/{self.code()}/cancel/")
+        self.assertEqual(client.get(self.url).data["count"], 0)
+
+    def test_unconfirmed_orders_and_unproven_accounts(self):
+        event = self.create()
+        self.order(event)
+        self.assertEqual(self.account().get(self.url).data["count"], 0)
+        self.confirm()
+        User.objects.filter(email="guest@b.com").update(is_verified=False)
+        unproven = APIClient()
+        unproven.force_authenticate(User.objects.get(email="guest@b.com"))
+        self.assertEqual(unproven.get(self.url).status_code, 403)
+        self.assertEqual(self.guest.get(self.url).status_code, 401)
+        phone = APIClient()
+        phone.force_authenticate(make_user(email=None, phone="01712345678"))
+        self.assertEqual(phone.get(self.url).data["count"], 0)
+
+
 class OrderPageTests(EventBase):
     def test_opening_the_page_changes_nothing_but_the_button_does(self):
         event = self.create(title="<b>Party</b>", capacity=1)

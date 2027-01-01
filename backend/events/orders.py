@@ -1,7 +1,8 @@
 """
 Everything about places, orders and tickets.
 
-    Guest:     place_order, get_order, confirm_order, cancel_order, cancel_ticket
+    Guest:     place_order, get_order, orders_of, confirm_order, cancel_order,
+               cancel_ticket
     Payments:  confirm_paid, send_order_email
     Timed:     update_places, send_reminders (started by events/tasks.py)
 
@@ -288,6 +289,24 @@ def get_order(code):
     if order is None:
         raise InvalidOrderError()
     return order
+
+
+def orders_of(user):
+    """Orders made with the user's own, proven email. Latest event first.
+
+    NEW orders are left out: anyone can type any email address.
+    """
+    if not user.email or not user.is_verified:
+        return Order.objects.none()
+    return (
+        Order.objects.filter(
+            email=user.email,
+            status__in=[Status.CONFIRMED, Status.PAYING, Status.WAITING],
+        )
+        .select_related("event")
+        .prefetch_related("items", "tickets")
+        .order_by("-event__starts_at", "-created_at")
+    )
 
 
 def _check_limit(event, order):

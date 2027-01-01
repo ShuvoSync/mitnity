@@ -261,6 +261,71 @@ select.m-input option { background: var(--solid); color: var(--text); }
   .m-nav a[aria-current="page"] { background: var(--main); color: var(--on-main); }
 }
 
+/* Parts added with the website --------------------------------------------- */
+.m-fill { display: flex; flex-direction: column; } /* the bottom menu stays at the bottom of short pages */
+.m-fill > * { flex: none; }
+.m-fill > main { flex: 1 0 auto; width: 100%; padding-top: var(--space-48); display: flex; flex-direction: column; gap: var(--space-24); }
+.m-fill .m-logo { padding-block: 10px; } /* 48px tall, easy to tap */
+.m-fill.m-home > main { padding-top: 0; display: block; }
+.m-hero__left { left: -20px; top: 18px; width: 250px; height: 250px; }
+.m-hero__right { right: -6px; top: 34px; width: 232px; height: 232px; transform: rotate(6deg); }
+.m-other { --tint: var(--soft); --dot: var(--main); } /* event types without their own colour yet */
+.m-btn--soft[aria-pressed="true"] { background: var(--main); color: var(--on-main); border-color: transparent; }
+.m-text { white-space: pre-line; overflow-wrap: anywhere; max-width: 70ch; } /* text that a person wrote */
+.m-wrap :is(h1, h2, h3, strong) { overflow-wrap: anywhere; }
+
+/* Two columns: event page (card on the right), organizer pages (menu on the left) */
+.m-split { display: grid; gap: var(--space-32); align-items: start; grid-template-columns: minmax(0, 1fr) 360px; }
+.m-split--menu { grid-template-columns: 200px minmax(0, 1fr); }
+.m-split__side { position: sticky; top: 100px; scroll-margin-top: 100px; } /* 76 top bar + 24 */
+.m-menu { display: flex; flex-direction: column; gap: var(--space-4); }
+.m-menu a { display: flex; align-items: center; gap: var(--space-8); min-height: 48px; padding: 0 var(--space-16); border-radius: var(--radius-full); color: var(--text); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.m-menu a:hover { background: var(--soft); }
+.m-menu a[aria-current="page"] { background: var(--main); color: var(--on-main); }
+.m-grid--numbers { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.m-stack--narrow { min-width: 0; }
+.m-link--start { padding-left: 0; gap: var(--space-8); }
+.m-break { overflow-wrap: anywhere; } /* long email addresses */
+.m-form { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: var(--space-24); }
+
+.m-cover { height: 320px; border-radius: var(--radius-lg); overflow: hidden; background: var(--tint); display: flex; align-items: center; justify-content: center; }
+.m-cover .m-pic { width: 250px; height: 250px; }
+.m-face { width: 64px; height: 64px; flex: none; border-radius: 50%; object-fit: cover; background: var(--soft); }
+.m-qr { align-self: center; width: min(280px, 100%); padding: var(--space-16); border-radius: var(--radius-md); background: #ffffff; } /* always white, or phones cannot read it */
+.m-qr svg { display: block; width: 100%; height: auto; }
+.m-code { font-size: 28px; letter-spacing: 0.3em; font-weight: 600; text-align: center; }
+.m-input--file { height: auto; min-height: 52px; padding: var(--space-8) var(--space-12); }
+.m-input--file::file-selector-button { min-height: 36px; margin-right: var(--space-12); padding: 0 var(--space-16); border: 0; border-radius: var(--radius-full); background: var(--main); color: var(--on-main); font: 600 14px/1 var(--font-main); cursor: pointer; }
+.m-input--short { width: auto; min-width: 180px; height: 48px; border-radius: var(--radius-full); } /* a choice in a row of buttons */
+.m-check { display: flex; align-items: center; gap: var(--space-12); min-height: 48px; cursor: pointer; }
+.m-check input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--main); }
+.m-wait { min-height: 184px; border-radius: var(--radius-lg); background: var(--soft); display: flex; align-items: center; justify-content: center; color: var(--dim); } /* while loading */
+.m-scan { position: relative; aspect-ratio: 1; border-radius: var(--radius-lg); overflow: hidden; background: var(--solid); display: flex; align-items: center; justify-content: center; }
+.m-scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+dialog.m-dialog { margin: auto; max-width: calc(100vw - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; }
+dialog.m-dialog:not([open]) { display: none; }
+dialog.m-dialog::backdrop { background: var(--scrim); }
+
+.m-buy { display: none; } /* phones only: price and button, always in reach */
+
+@container page (max-width: 640px) {
+  .m-fill > main { padding-top: var(--space-24); gap: var(--space-16); }
+  .m-hero__left { left: -14px; top: 2px; width: 130px; height: 130px; }
+  .m-hero__right { right: -8px; top: 10px; width: 118px; height: 118px; }
+  .m-form { gap: var(--space-16); }
+  .m-cover { height: 220px; }
+  .m-cover .m-pic { width: 180px; height: 180px; }
+  .m-buy {
+    position: sticky; bottom: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; gap: var(--space-16);
+    padding: var(--space-12) var(--space-20); border-top: 1px solid var(--line); background: var(--nav); box-shadow: var(--float);
+  }
+}
+@container page (max-width: 900px) { /* no room for two columns */
+  .m-split, .m-split--menu { grid-template-columns: minmax(0, 1fr); gap: var(--space-24); }
+  .m-split__side { position: static; min-width: 0; }
+  .m-menu { flex-direction: row; overflow-x: auto; padding: var(--space-4); margin: calc(-1 * var(--space-4)); }
+}
+
 /* No blur: old phones (.m-simple on .m-page), and people who ask for less glass */
 .m-simple :is(.m-card, .m-ticket, .m-search, .m-bar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .m-simple :is(.m-card, .m-ticket) { background: var(--solid); }

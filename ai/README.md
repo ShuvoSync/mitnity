@@ -1,6 +1,6 @@
 # Mitnity code maps
 
-For the AI: this folder is a short map of the whole backend, made from the code
+For the AI: this folder is a short map of the whole backend and website, made from the code
 by `ai/build.py`. It shows the classes, fields, functions, URLs and errors,
 but not function bodies, and it leaves out admin, app config and parked files. Files given in full elsewhere in the upload are the
 truth. If you must change or rely on the body of a file that is only in the map,
@@ -25,6 +25,7 @@ colours, spacing and parts every page must use.
 - `ai/events.md`: events, search, ticket types, orders, tickets, waiting list, check-in
 - `ai/payments.md`: paid tickets through Stripe, refunds, sales
 - `ai/verification.md`: codes sent by email and SMS
+- `ai/frontend.md`: the website: pages, parts, login cookies, calls to the API
 <!-- /maps -->
 
 ## Making an upload
@@ -46,8 +47,10 @@ Change `backend/events/**` for the job:
 | Email and SMS codes | `backend/verification/**,backend/communication/**` |
 | Settings, errors, security | `backend/core/**` |
 | Payments | `backend/payments/**,backend/events/**` |
-| Pages and design | `design/*.md,design/*.css,design/home.html,design/behaviour.js` |
-| Docker and packages | `docker/**,docker-compose*.yml,DEPLOY.md,backend/requirements.txt,backend/core/settings/**` |
+| A page of the website | `design/DESIGN.md,frontend/src/parts/**,frontend/src/lib/**,frontend/src/features/<name>/**` |
+| Login of the website | `frontend/src/server/**,frontend/src/app/bff/**,frontend/src/proxy.ts,frontend/src/lib/**` |
+| Design | `design/*.md,design/*.css,design/home.html` |
+| Docker and packages | `docker/**,docker-compose*.yml,DEPLOY.md,frontend/package.json,frontend/next.config.ts,backend/requirements.txt,backend/core/settings/**` |
 | Planning or questions only | leave it out |
 
 Check `upload.xml` before sharing it. It must never contain your `.env` file.

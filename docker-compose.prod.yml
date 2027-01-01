@@ -36,6 +36,28 @@ services:
       - caddy_config:/config
     depends_on:
       - backend
+      - frontend
+    restart: always
+
+  # The website. Exactly one may run: it shares renewed logins in its own memory.
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      target: live
+    image: mitnity-frontend-prod
+    environment:
+      API_URL: http://backend:8000
+      API_HOST: ${DOMAIN}
+      SITE_TIMEZONE: ${SITE_TIMEZONE:-Asia/Dubai}
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: always
 
   backend:

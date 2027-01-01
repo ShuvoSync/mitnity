@@ -159,6 +159,36 @@ def describe_file(path, apps):
     return ([module_doc.strip()] if module_doc else []) + body
 
 
+def describe_website():
+    """Every file of the frontend: its address, first comment, and what it exports."""
+    source = ROOT / "frontend" / "src"
+    parts = []
+    size = 0
+    for path in sorted(source.rglob("*.ts*")):
+        if path.name.endswith(".test.ts") or path.name == "empty.ts":
+            continue
+        text = path.read_text(encoding="utf-8")
+        size += len(text.encode())
+        lines = []
+        if path.name in ("page.tsx", "route.ts"):
+            lines.append("address: /" + "/".join(path.relative_to(source / "app").parts[:-1]))
+        comment = re.match(r'(?:"use client";\n|import "server-only";\n)*((?://.*\n)+)', text)
+        if comment:
+            lines.append(" ".join(line.strip("/ ") for line in comment[1].splitlines()))
+        for found in re.finditer(
+            r"(?:/\*\*(?P<doc>[^\n]*?)\*/\n)?^export (?:default )?(?:async )?"
+            r"(?P<what>(?:function|const|class|type) [^\n]+)", text, re.M
+        ):
+            what = re.sub(r"\s*(=>)?\s*[{(\[]?$", "", found["what"])
+            what = what if len(what) <= 150 else what[:147] + "..."
+            lines.append(what + (f"  // {found['doc'].strip()}" if found["doc"] else ""))
+        calls = sorted(set(re.findall(r"(?:api|useApi)(?:<[^(]*>)?\(\s*[`\"]([^`\"]+)", text)))
+        if calls:
+            lines.append("  calls: " + ", ".join(calls))
+        parts.append(f"## {path.relative_to(ROOT).as_posix()}\n" + "\n".join(lines))
+    return "\n\n".join(parts), size
+
+
 def build():
     apps = sorted(p.name for p in BACKEND.iterdir() if (p / "__init__.py").exists())
     source_size = map_size = 0
@@ -181,6 +211,14 @@ def build():
         (HERE / f"{app}.md").write_text(text, encoding="utf-8")
         map_size += len(text.encode())
         index.append(f"- `ai/{app}.md`: {purpose}")
+    if (ROOT / "frontend" / "src").is_dir():
+        purpose = "the website: pages, parts, login cookies, calls to the API"
+        body, size = describe_website()
+        text = f"# frontend: {purpose}\n\n{body}\n"
+        (HERE / "frontend.md").write_text(text, encoding="utf-8")
+        source_size += size
+        map_size += len(text.encode())
+        index.append(f"- `ai/frontend.md`: {purpose}")
     readme = HERE / "README.md"
     text = readme.read_text(encoding="utf-8")
     start, end = "<!-- maps -->", "<!-- /maps -->"

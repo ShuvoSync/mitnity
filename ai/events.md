@@ -185,6 +185,7 @@ def send_all(orders)
 def _choose(event, items)  # Turns the request into {ticket_type: quantity}. No items means one ticket, which only works if there is one type to c...  [raises EventClosedError, TooManyTicketsError, EventError]
 def place_order(event, *, name, email, items=None, waitlist=False)  # Remember what the guest wants and email a link to confirm it.  [raises TicketNotSentError, EventFullError, EventNotFullError]
 def get_order(code)  [raises InvalidOrderError]
+def orders_of(user)  # Orders made with the user's own, proven email. Latest event first.
 def _check_limit(event, order)  [raises TooManyTicketsError]
 def confirm_order(code, *, waitlist=False)  # The guest used the link. Safe to repeat.  [raises InvalidOrderError, EventClosedError, EventFullError]
 def _cancel_tickets(event, order, tickets)  # Returns the refunds to send. Call with the event locked.  [raises EventClosedError, AlreadyCheckedInError]
@@ -227,7 +228,7 @@ class PublicTicketTypeSerializer(ModelSerializer)
   def get_sold_out(kind)  [calls orders.fits]
 class PublicEventDetailSerializer(PublicEventSerializer)  # The event page: also the ticket types.
   ticket_types = SerializerMethodField()
-  fields = [*PublicEventSerializer.Meta.fields, 'ticket_types']
+  fields = [*PublicEventSerializer.Meta.fields, 'visibility', 'ticket_types']
   def get_ticket_types(event)  [calls orders.places_taken]
 class FoundEventSerializer(PublicEventSerializer)  # A search result.
   from_price = DecimalField(max_digits=8, decimal_places=2, read_only=True, allow_null=True)
@@ -284,6 +285,12 @@ class OrderSerializer(ModelSerializer)  # For the guest who holds the order code
   model = Order
   fields = ['name', 'status', 'items', 'total', 'tickets', 'reserved_until', 'checkout_url', 'event']
   def get_checkout_url(order)  # Only after confirming an order that costs money.
+class MyOrderSerializer(ModelSerializer)  # For the account that owns the email of the order, so it may hold the code.
+  event = PublicEventSerializer(read_only=True)
+  ticket_count = SerializerMethodField()
+  model = Order
+  fields = ['code', 'status', 'ticket_count', 'event']
+  def get_ticket_count(order)  # Valid tickets, or the number that was asked for if there are none yet.
 class ConfirmOrderSerializer(Serializer)
   waitlist = BooleanField(default=False)
 
@@ -323,7 +330,7 @@ def update_places()
 def send_reminders()
 
 ## backend/events/tests.py
-full flow; other users cannot touch the event; ticket only works at its own event; limit counts only active events; validation and protected fields; capacity and asking twice; old requests are deleted; cannot lower capacity below guests; guest cancels and joins again with new ticket; cancelling event tells guests and closes it; join can be retried when email queue is down; join is rate limited; cover image is checked; group order with two types; one email can have ten tickets; types of other events and closed sales are refused; organizer edits types; only public published future events; search and filters; online link is only for ticket holders; opening the page changes nothing but the button does; only the buttons are limited; page offers the waiting list when full; helper can check in but not manage; unverified or other event helper is refused; check in needs exactly one kind of id; guest search and export; reminder is sent once one day before; guests hear about important changes only; next in line gets the free place; unproven email is not on the list; more capacity helps the list and nobody can jump it; group that does not fit does not block others; tickets are sent later when the queue was down; last place is given once; using the link many times gives one ticket; event limit holds
+full flow; other users cannot touch the event; ticket only works at its own event; limit counts only active events; validation and protected fields; capacity and asking twice; old requests are deleted; cannot lower capacity below guests; guest cancels and joins again with new ticket; cancelling event tells guests and closes it; join can be retried when email queue is down; join is rate limited; cover image is checked; group order with two types; one email can have ten tickets; types of other events and closed sales are refused; organizer edits types; only public published future events; search and filters; online link is only for ticket holders; shows only orders of my proven email; unconfirmed orders and unproven accounts; opening the page changes nothing but the button does; only the buttons are limited; page offers the waiting list when full; helper can check in but not manage; unverified or other event helper is refused; check in needs exactly one kind of id; guest search and export; reminder is sent once one day before; guests hear about important changes only; next in line gets the free place; unproven email is not on the list; more capacity helps the list and nobody can jump it; group that does not fit does not block others; tickets are sent later when the queue was down; last place is given once; using the link many times gives one ticket; event limit holds
 
 ## backend/events/tickets.py
 def qr_png(ticket_code)  # The QR code of a ticket, as PNG bytes.
@@ -346,6 +353,7 @@ def qr_png(ticket_code)  # The QR code of a ticket, as PNG bytes.
   path('e/<slug:slug>/', views.PublicEventView.as_view(), name='public')
   path('e/<slug:slug>/join/', views.JoinView.as_view(), name='join')
   path('e/<slug:slug>/waitlist/', views.JoinView.as_view(waitlist=True), name='waitlist')
+  path('my/orders/', views.MyOrdersView.as_view(), name='my-orders')
   path('orders/<str:code>/', views.OrderView.as_view(), name='order')
   path('orders/<str:code>/confirm/', views.ConfirmOrderView.as_view(), name='confirm-order')
   path('orders/<str:code>/cancel/', views.CancelOrderView.as_view(), name='cancel-order')
@@ -434,6 +442,11 @@ class OrderView(GenericAPIView)  # For the guest who has the order code from the
   permission_classes = [AllowAny]
   serializer_class = OrderSerializer
   def get(request, code)  [calls orders.get_order]
+class MyOrdersView(ListAPIView)  # Everything I ordered with the email of my account.
+  permission_classes = [IsAuthenticated, IsVerifiedUser]
+  serializer_class = MyOrderSerializer
+  pagination_class = Pagination
+  def get_queryset()  [calls orders.orders_of]
 def confirm(code, waitlist)  # Returns the payment page if the order has to be paid, otherwise None.  [calls orders.confirm_order]
 class ConfirmOrderView(GenericAPIView)  # Send the guest to `checkout_url` if there is one.
   permission_classes = [AllowAny]

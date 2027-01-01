@@ -18,8 +18,9 @@ exists. If a page needs something that is not here, build it from these values, 
 | `behaviour.js` | Theme button, and the search bar that moves to the top |
 | `pictures/`, `icons/`, `fonts/` | 3D objects, line icons, the Outfit font |
 
-In Next.js: import `tokens.css` and `components.css` once in the main layout, put `pictures/` and
-`fonts/` in `public/` (and correct the font path in `tokens.css`), and make one React component for each part.
+The website uses these files directly: `frontend/scripts/copy-design.mjs` copies them before every start
+and build. Change them only here. The React component of each part is in `frontend/src/parts/`.
+The website does not use `behaviour.js`: `ThemeButton.tsx` and `Home.tsx` do the same there.
 
 ## The look in five lines
 
@@ -329,6 +330,33 @@ A QR code is always black on a white box with 16 padding, in both themes, or pho
 
 ```html
 <section class="m-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg"><h3 class="m-card-big" id="dlg">Cancel this event?</h3><p class="m-dim">All 142 guests get an email, and paid tickets are refunded. You cannot undo this.</p><div class="m-row"><button class="m-btn m-btn--soft" type="button">Keep event</button><button class="m-btn m-btn--bad" type="button">Cancel event</button></div></section>
+```
+
+### Parts added with the website
+
+| Class | Use |
+|---|---|
+| `m-fill` | On every page next to `m-page`: the bottom menu stays at the bottom of short pages |
+| `m-split`, `m-split__side` | Event page: content, and a 360px card on the right. One column under 900px |
+| `m-split m-split--menu`, `m-menu` | Organizer: 200px menu on the left. On phones the menu is a row that scrolls |
+| `m-form` | A column of form cards, at most 480px wide |
+| `m-cover`, `m-face` | Event photo (320px tall, 220 on phones), round profile photo (64px) |
+| `m-qr` | White box for a QR code, 16px padding, in both themes |
+| `m-check` | Checkbox with words, 48px tall |
+| `m-buy` | Phones: price and button fixed at the bottom of the event page |
+| `m-scan` | Square box for the camera |
+| `m-wait` | Quiet box while something loads. It does not move |
+| `m-other` | Event types that have no own colour yet |
+| `m-grid--numbers` | Number cards, 200px or wider, next to each other |
+| `m-input--short`, `m-input--file` | A choice in a row of buttons, a file field |
+| `m-btn--soft` with `aria-pressed="true"` | A chosen filter: filled with the main colour |
+
+The bottom menu is not on order and ticket pages, so that it never covers a QR code.
+
+```html
+<div class="m-row"><button class="m-btn m-btn--soft" type="button" aria-pressed="true">Free</button><button class="m-btn m-btn--soft" type="button" aria-pressed="false">Online</button></div>
+<label class="m-check"><input type="checkbox" checked>Email: news about my events</label>
+<div class="m-wait" role="status">Loading…</div>
 ```
 
 Icons: inline SVG from `icons/`, `class="m-icon"`, 20px, colour of the text.

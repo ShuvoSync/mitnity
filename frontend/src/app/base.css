@@ -1,0 +1,2 @@
+/* Only what belongs to the document itself. Everything else is in design/components.css. */
+body { margin: 0; background: var(--bg); }
