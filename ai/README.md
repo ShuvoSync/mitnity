@@ -15,6 +15,9 @@ More detail and the security rules: `ARCHITECTURE.md`.
 **If you are asked to change code, read `ai/HOW_TO_DELIVER.md` first.** It says how
 to send the update and what is done so far.
 
+**If you are asked to make or change a page, read `design/DESIGN.md` too.** It holds the
+colours, spacing and parts every page must use.
+
 <!-- maps -->
 - `ai/accounts.md`: users, profiles, passwords, event limits
 - `ai/communication.md`: sending verification email and SMS
@@ -43,6 +46,7 @@ Change `backend/events/**` for the job:
 | Email and SMS codes | `backend/verification/**,backend/communication/**` |
 | Settings, errors, security | `backend/core/**` |
 | Payments | `backend/payments/**,backend/events/**` |
+| Pages and design | `design/*.md,design/*.css,design/home.html,design/behaviour.js` |
 | Docker and packages | `docker/**,docker-compose*.yml,DEPLOY.md,backend/requirements.txt,backend/core/settings/**` |
 | Planning or questions only | leave it out |
 

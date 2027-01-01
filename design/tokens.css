@@ -1,0 +1,108 @@
+/* Mitnity design values. Change a value here and every page follows.
+   Dark is the main theme. Put data-theme="dark" or data-theme="light" on <html>. */
+@font-face { font-family: "Outfit"; src: url("fonts/outfit-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0a1d;
+  --glow-1: #541a50;
+  --glow-2: #25307e;
+  --glow-3: #0d4048;
+  --text: #f7f4ff;
+  --dim: #dad5ec;
+  --main: #e0cdff;
+  --on-main: #2c0f63;
+  --glass: rgba(255,255,255,0.075);
+  --edge: rgba(255,255,255,0.16);
+  --soft: rgba(255,255,255,0.11);
+  --line: rgba(255,255,255,0.14);
+  --control: #b8b1d4;
+  --solid: #1d1733;
+  --bar: rgba(20,14,40,0.78);
+  --nav: #221a3e;
+  --scrim: rgba(5,3,14,0.66);
+  --tint-music: rgba(126,92,255,0.46);
+  --tint-food: rgba(255,132,44,0.42);
+  --tint-sports: rgba(46,134,255,0.44);
+  --tint-family: rgba(24,190,130,0.38);
+  --tint-arts: rgba(255,84,132,0.38);
+  --tint-business: rgba(220,170,30,0.36);
+  --dot-music: #c2b4ff;
+  --dot-food: #ff9d4d;
+  --dot-sports: #93c0ff;
+  --dot-family: #3fd39f;
+  --dot-arts: #ff85a6;
+  --dot-business: #f0c64a;
+  --ok: #7fe3b4;
+  --ok-bg: #143a31;
+  --warn: #ffd27a;
+  --warn-bg: #41321a;
+  --bad: #ffbcc5;
+  --bad-bg: #47202f;
+  --lift: 0 14px 36px rgba(0,0,0,0.28);
+  --float: 0 20px 60px rgba(0,0,0,0.5);
+  --pic-shadow: rgba(0,0,0,0.4);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f8f5ff;
+  --glow-1: #fde2f0;
+  --glow-2: #dde5ff;
+  --glow-3: #def4f2;
+  --text: #211a3d;
+  --dim: #544d6e;
+  --main: #6a2fd6;
+  --on-main: #ffffff;
+  --glass: rgba(255,255,255,0.62);
+  --edge: rgba(255,255,255,0.95);
+  --soft: rgba(255,255,255,0.78);
+  --line: rgba(33,26,61,0.13);
+  --control: #857d9f;
+  --solid: #ffffff;
+  --bar: rgba(250,247,255,0.82);
+  --nav: #ffffff;
+  --scrim: rgba(33,26,61,0.42);
+  --tint-music: rgba(168,142,255,0.50);
+  --tint-food: rgba(255,170,98,0.52);
+  --tint-sports: rgba(120,176,255,0.52);
+  --tint-family: rgba(98,218,172,0.48);
+  --tint-arts: rgba(255,158,184,0.55);
+  --tint-business: rgba(255,214,110,0.58);
+  --dot-music: #7a4dff;
+  --dot-food: #d9640c;
+  --dot-sports: #1f6fe0;
+  --dot-family: #0f8f62;
+  --dot-arts: #d4315f;
+  --dot-business: #94700a;
+  --ok: #0c6242;
+  --ok-bg: #d8f3e6;
+  --warn: #704b00;
+  --warn-bg: #fdeccb;
+  --bad: #a81c38;
+  --bad-bg: #fde0e5;
+  --lift: 0 12px 32px rgba(70,40,130,0.11);
+  --float: 0 20px 60px rgba(70,40,130,0.24);
+  --pic-shadow: rgba(70,40,130,0.24);
+}
+
+:root {
+  --font-main: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  --radius-full: 999px;
+  --blur: 22px;
+  --page-max: 1120px;
+  --quick: 150ms;
+  --move: 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

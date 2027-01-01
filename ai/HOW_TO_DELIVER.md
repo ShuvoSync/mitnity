@@ -84,9 +84,14 @@ Done (the first upload did not start; the update with item 4 fixed that):
 9. Fixed the test run on GitHub: `celery[redis]` in `requirements.txt` (not plain `celery`)
    also installs `packaging`, which Celery needs to talk to Redis. Without it nothing
    could be queued, so no email was sent
+10. Design guide in `design/`. The owner chose the "Glass tickets" look: dark glass first,
+   light too, calm background
 
-Next (keep every design close to the one chosen by the owner; he has not chosen yet. He
-rejected the first four, A to D, and found B and C the best of them):
+**Design is decided.** Before any page or screen, read `design/DESIGN.md` and use
+`design/tokens.css` and `design/components.css`. Do not show new styles unless he asks.
+He dislikes heavy poster lettering, crowded pages and very colourful backgrounds.
+
+Next (design the event, login, ticket and organizer pages in this look first, then build):
 1. Frontend: login, create event, search, event page, order page, QR scanner
    (plan: TypeScript, Next.js; Android later with Expo). `/go/<code>/` is a simple stand-in for the order page;
    set `ORDER_PAGE_URL` when the frontend has its own
