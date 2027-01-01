@@ -99,7 +99,7 @@ STRIPE_SECRET_KEY = (hidden)
 STRIPE_WEBHOOK_SECRET = (hidden)
 
 ## backend/core/tests.py
-switch controls urls; health; crash is traceable but hides details; login is rate limited and header cannot bypass it
+switch controls urls; celery can reach redis; health; crash is traceable but hides details; login is rate limited and header cannot bypass it
 
 ## backend/core/uploads.py
 MAX_IMAGE_BYTES = 5 * 1024 * 1024

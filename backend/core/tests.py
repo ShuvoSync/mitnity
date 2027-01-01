@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from celery import current_app
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
@@ -11,6 +12,15 @@ class FeatureSwitchTests(SimpleTestCase):
             self.assertEqual(feature_urls(), [])
         with override_settings(FEATURES={"events": True, "payments": False}):
             self.assertEqual(len(feature_urls()), 1)
+
+
+class QueueTests(SimpleTestCase):
+    def test_celery_can_reach_redis(self):
+        """If this fails, no email, SMS or refund is sent. Many other tests fail
+        too then, so look here first."""
+        with current_app.connection_for_write() as queue:
+            queue.ensure_connection(max_retries=1, timeout=5)
+            self.assertTrue(queue.connected)
 
 
 class HealthTests(TestCase):

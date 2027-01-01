@@ -81,8 +81,12 @@ Done (the first upload did not start; the update with item 4 fixed that):
    Docker. He wants only the two ways in `README.md` (plain Python, and compose): do not
    add another start script. He has `podman-docker`, so give everyone `docker compose ...`
    (with a space: `docker-compose` does not exist there)
+9. Fixed the test run on GitHub: `celery[redis]` in `requirements.txt` (not plain `celery`)
+   also installs `packaging`, which Celery needs to talk to Redis. Without it nothing
+   could be queued, so no email was sent
 
-Next (keep every design close to the one chosen by the owner):
+Next (keep every design close to the one chosen by the owner; he has not chosen yet. He
+rejected the first four, A to D, and found B and C the best of them):
 1. Frontend: login, create event, search, event page, order page, QR scanner
    (plan: TypeScript, Next.js; Android later with Expo). `/go/<code>/` is a simple stand-in for the order page;
    set `ORDER_PAGE_URL` when the frontend has its own
@@ -91,5 +95,5 @@ Next (keep every design close to the one chosen by the owner):
 4. Social login (parked, see the warning in its settings file), push
 
 Tested with Podman 4.9 as root, using stand-in images. Not tested yet: the real images,
-Podman without root, Docker, GitHub's test run, real email, real SMS and a
+Podman without root, Docker, a passing run on GitHub itself, real email, real SMS and a
 real Stripe account.

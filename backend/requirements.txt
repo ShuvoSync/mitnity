@@ -8,7 +8,7 @@ drf-spectacular==0.30.0
 django-redis==6.0.0
 redis==6.4.0
 hiredis==3.5.0
-celery==5.7.0
+celery[redis]==5.7.0
 psycopg2-binary==2.9.13
 python-dotenv==1.2.5
 Pillow==13.0.0
