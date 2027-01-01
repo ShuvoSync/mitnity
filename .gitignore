@@ -13,6 +13,7 @@ __pycache__/
 *.db
 *.sqlite3
 media/
+!frontend/src/app/media/
 staticfiles/
 .env
 .env.*
@@ -31,6 +32,11 @@ celerybeat-schedule
 
 # Node
 node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+frontend/generated/
+frontend/public/pictures/
 
 # OS
 .DS_Store

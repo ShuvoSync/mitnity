@@ -1,7 +1,7 @@
 # Mitnity Project
 
 ## Project Overview
-Mitnity is a Django-based backend project with Dockerized services for backend, PostgreSQL, and pgAdmin. This guide will help you set up and manage the project efficiently.
+Mitnity is an event platform: a Django API in `backend/` and a website in `frontend/` (Next.js, TypeScript). This guide will help you set up and manage the project efficiently.
 
 ---
 
@@ -36,6 +36,13 @@ Mitnity is a Django-based backend project with Dockerized services for backend, 
    ```bash
    python manage.py runserver
    ```
+8. **Run the website** in a second terminal (needs Node.js 22 or newer), then open http://localhost:3000:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   In `.env` set `ORDER_PAGE_URL=http://localhost:3000/orders`, so that links in emails open the website.
 
 ---
 
@@ -53,6 +60,9 @@ sudo apt install podman-docker podman-compose    # Ubuntu, Debian
 ```bash
 docker compose up --build
 ```
+The first time, make the tables and your account (see "Run Django Management Commands"). Then open
+http://localhost:3000. Emails are not really sent yet: read codes and links with
+`docker compose logs -f celery_worker`.
 
 ### Start Services (if already built)
 ```bash
@@ -93,6 +103,12 @@ docker compose build backend
 docker compose exec backend python backend/manage.py test accounts events payments core
 ```
 Tests need `DJANGO_DEBUG=True`, Postgres and Redis.
+
+The website has its own checks:
+```bash
+docker compose exec frontend npm run check
+docker compose exec frontend npm test
+```
 
 ---
 
@@ -145,14 +161,15 @@ These also start with `/api/v1`.
 | Guest | Event page | `GET /e/<slug>/` |
 | Guest | Order tickets | `POST /e/<slug>/join/` with `name`, `email`, `items` |
 | Guest | Join the waiting list of a full event | `POST /e/<slug>/waitlist/`, same body |
+| Guest with account | All orders made with my email | `GET /my/orders/` |
 | Guest | See an order (code is in the email) | `GET /orders/<code>/` |
 | Guest | Confirm it | `POST /orders/<code>/confirm/`. If the answer has a `checkout_url`, go there to pay |
 | Guest | Cancel all of it | `POST /orders/<code>/cancel/` |
 | Guest | See or cancel one ticket | `GET /tickets/<code>/`, `POST /tickets/<code>/cancel/` |
 
 `items` looks like `[{"ticket_type": "<id>", "quantity": 2}]`. Leave it out if the
-event has one ticket type. Until there is a frontend, the link in the emails opens a
-simple page at `/go/<code>/`.
+event has one ticket type. The link in the emails opens `ORDER_PAGE_URL`. If that is not set
+(without containers), it is a simple page of the API at `/go/<code>/`.
 
 To create an event, send `title`, `starts_at` and `ends_at`. Optional:
 `description`, `venue`, `timezone`, `capacity`, `cover_image`, `currency`,
@@ -178,6 +195,7 @@ How the code is organized: see `ARCHITECTURE.md`. The live server: see `DEPLOY.m
 ---
 
 ## 3. Accessing Services
+- **Website:** http://localhost:3000/
 - **Backend API:** http://localhost:8000/
 - **pgAdmin:** http://localhost:5050/ (login with credentials from your `.env`)
 - **Postgres DB:** localhost:5432 (credentials from `.env`)
@@ -194,6 +212,9 @@ How the code is organized: see `ARCHITECTURE.md`. The live server: see `DEPLOY.m
   ```bash
   docker compose build backend
   ```
+- Changes in `frontend/src` show at once. After a change in `design/`, run
+  `docker compose restart frontend`. After a change in `package.json`, run
+  `docker compose up --build`.
 
 ---
 
@@ -206,7 +227,7 @@ How the code is organized: see `ARCHITECTURE.md`. The live server: see `DEPLOY.m
 
 ## 6. Requirements
 - Docker with Compose, or Podman with `podman-docker` and `podman-compose`
-- Python 3.13+ (for local development)
+- Python 3.13+ and Node.js 22+ (only for local development without containers)
 
 ---
 

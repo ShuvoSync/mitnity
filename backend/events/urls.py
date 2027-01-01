@@ -46,6 +46,7 @@ urlpatterns = [
     path("e/<slug:slug>/", views.PublicEventView.as_view(), name="public"),
     path("e/<slug:slug>/join/", views.JoinView.as_view(), name="join"),
     path("e/<slug:slug>/waitlist/", views.JoinView.as_view(waitlist=True), name="waitlist"),
+    path("my/orders/", views.MyOrdersView.as_view(), name="my-orders"),
     path("orders/<str:code>/", views.OrderView.as_view(), name="order"),
     path("orders/<str:code>/confirm/", views.ConfirmOrderView.as_view(), name="confirm-order"),
     path("orders/<str:code>/cancel/", views.CancelOrderView.as_view(), name="cancel-order"),

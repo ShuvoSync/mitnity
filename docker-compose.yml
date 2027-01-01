@@ -13,9 +13,34 @@ x-backend: &backend
     - ./backend:/app/backend:z
   env_file:
     - .env
+  environment:
+    # The page behind the links in emails. Empty in .env means: the website below.
+    ORDER_PAGE_URL: ${ORDER_PAGE_URL:-http://localhost:3000/orders}
   restart: unless-stopped
 
 services:
+  # The website: http://localhost:3000
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      target: dev
+    image: mitnity-frontend
+    container_name: mitnity-frontend
+    environment:
+      API_URL: http://backend:8000
+      API_HOST: ${ALLOWED_HOSTS:-localhost}
+      SITE_TIMEZONE: ${SITE_TIMEZONE:-Asia/Dubai}
+    ports:
+      - "3000:3000"
+    volumes:
+      # Only the code. Packages stay in the image: after a change in package.json use --build.
+      - ./frontend/src:/app/frontend/src:z
+      - ./design:/app/design:z
+    depends_on:
+      - backend
+    restart: unless-stopped
+
   backend:
     <<: *backend
     container_name: mitnity-backend

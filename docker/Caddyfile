@@ -20,7 +20,15 @@
 		file_server
 	}
 
-	handle {
+	# The API and the admin. /go/ is the simple order page in older emails.
+	@backend path /api/* /admin /admin/* /health/ /go/*
+	handle @backend {
 		reverse_proxy backend:8000
+	}
+
+	# Everything else is the website.
+	handle {
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		reverse_proxy frontend:3000
 	}
 }

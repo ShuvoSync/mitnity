@@ -29,6 +29,7 @@ from events.serializers import (
     HelperSerializer,
     JoinSerializer,
     MessageSerializer,
+    MyOrderSerializer,
     OrderSerializer,
     OrganizerOrderSerializer,
     PublicEventDetailSerializer,
@@ -354,6 +355,19 @@ class OrderView(generics.GenericAPIView):
 
     def get(self, request, code):
         return Response(self.get_serializer(orders.get_order(code)).data)
+
+
+class MyOrdersView(generics.ListAPIView):
+    """Everything I ordered with the email of my account."""
+
+    permission_classes = [IsAuthenticated, IsVerifiedUser]
+    serializer_class = MyOrderSerializer
+    pagination_class = Pagination
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Order.objects.none()
+        return orders.orders_of(self.request.user)
 
 
 def confirm(code, waitlist):

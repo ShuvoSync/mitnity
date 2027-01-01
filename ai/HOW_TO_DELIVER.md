@@ -50,7 +50,9 @@ path above it, then the list of files to delete.
 
 - Add or update tests, run them, and report the real result. Say what you could not test.
 - If models changed, include the new migration. Never edit an old one.
-- Add new packages to `backend/requirements.txt` and new settings to `.env.example`.
+- Add new packages to `backend/requirements.txt` or `frontend/package.json` (send the new
+  `package-lock.json` too) and new settings to `.env.example`.
+- For the website run `npm run check`, `npm test` and `npm run build` in `frontend/`.
 - Run `python ai/build.py` and include the changed maps. If you cannot run it,
   tell the owner to run it after installing.
 - Update "Project status" below and include this file.
@@ -64,7 +66,7 @@ Ask at most one question, at the end.
 ## Project status
 
 Product: an event platform, starting with free events. Paid tickets and event
-websites with custom domains come later.
+websites with custom domains come later. Website in `frontend/`, Android later.
 
 Done (the first upload did not start; the update with item 4 fixed that):
 1. Login, verification codes, password reset, email and phone change
@@ -86,19 +88,21 @@ Done (the first upload did not start; the update with item 4 fixed that):
    could be queued, so no email was sent
 10. Design guide in `design/`. The owner chose the "Glass tickets" look: dark glass first,
    light too, calm background
+11. Website in `frontend/` (Next.js 16, TypeScript) for everything the API can do: home, search,
+    event, order, tickets with QR, sign up, login, password reset, account, organizer pages, door
+    with camera scanner. In both compose files. New API address `/my/orders/`. One domain for all
 
 **Design is decided.** Before any page or screen, read `design/DESIGN.md` and use
 `design/tokens.css` and `design/components.css`. Do not show new styles unless he asks.
 He dislikes heavy poster lettering, crowded pages and very colourful backgrounds.
 
-Next (design the event, login, ticket and organizer pages in this look first, then build):
-1. Frontend: login, create event, search, event page, order page, QR scanner
-   (plan: TypeScript, Next.js; Android later with Expo). `/go/<code>/` is a simple stand-in for the order page;
-   set `ORDER_PAGE_URL` when the frontend has its own
+Next:
+1. Android app with Expo, on the same `/api/v1/`. `/go/<code>/` stays for links in old emails
 2. Payouts to organizers. All ticket money now goes to one Stripe account, the owner's
 3. Event websites: templates, custom domains. Discount codes
 4. Social login (parked, see the warning in its settings file), push
 
 Tested with Podman 4.9 as root, using stand-in images. Not tested yet: the real images,
-Podman without root, Docker, a passing run on GitHub itself, real email, real SMS and a
-real Stripe account.
+Podman without root, a passing run on GitHub itself, real email, real SMS and a
+real Stripe account. The website was tested in Chromium against the real API, in containers made
+with a stand-in Node image. Not tested: the new `Caddyfile`, Safari, Firefox, a real phone camera.
