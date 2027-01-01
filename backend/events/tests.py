@@ -1,4 +1,5 @@
 import io
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest.mock import patch
@@ -12,7 +13,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 from accounts.models import EventQuota, User
-from events import orders, services
+from events import orders, services, tasks
 from events.exceptions import EventFullError, EventLimitError
 from events.models import Event, Order, Registration, TicketType
 
@@ -92,8 +93,9 @@ class EventTests(EventBase):
         message = mail.outbox[1]
         self.assertIn(code, message.body)
         self.assertIn("Dhaka's Hall", message.body)
-        self.assertEqual(message.attachments[0][0], "ticket-1.png")
-        self.assertTrue(message.attachments[0][1].startswith(b"\x89PNG"))
+        picture = message.attachments[0]
+        self.assertEqual((picture.get_filename(), picture["Content-ID"]), ("ticket-1.png", "<ticket-1>"))
+        self.assertTrue(picture.get_payload(decode=True).startswith(b"\x89PNG"))
         self.assertEqual(self.guest.get(f"/api/v1/tickets/{code}/").data["name"], "Sara")
         guests = self.client.get(f"/api/v1/events/{event.id}/guests/")
         self.assertEqual(guests.data["count"], 1)
@@ -239,6 +241,60 @@ class EventTests(EventBase):
             response = upload("../my name.png", png.getvalue())
         self.assertEqual(response.status_code, 201, response.data)
         self.assertNotIn("my", response.data["cover_image"].rsplit("/", 1)[-1])
+
+
+class EmailLookTests(EventBase):
+    """Every event email, made from the real templates."""
+
+    def html(self, task, order, **with_order):
+        Order.objects.filter(pk=order.pk).update(**with_order)
+        task(order_id=str(order.pk))
+        message = mail.outbox[-1].message()  # also proves that it can be sent
+        return mail.outbox[-1].alternatives[0][0], message
+
+    def test_all_emails(self):
+        event = self.create(title="<b>Party</b>", city="Dubai")
+        self.join(event, name="Sara <i>")
+        order = Order.objects.get()
+        soon = {"reserved_until": timezone.now() + timedelta(hours=2)}
+        for task, status, words in (
+            (tasks.send_confirm_email, "new", "You do not have a place yet"),
+            (tasks.send_waitlist_email, "waiting", "Leave the waiting list"),
+            (tasks.send_offer_email, "paying", "We keep it for you until"),
+            (tasks.send_tickets_email, "confirmed", "You are going"),
+            (tasks.send_reminder_email, "confirmed", "it starts soon"),
+            (tasks.send_change_email, "confirmed", "Your tickets are still valid"),
+            (tasks.send_cancellation_email, "confirmed", "no longer valid"),
+            (tasks.send_refund_email, "cancelled", "back in full"),
+        ):
+            html, _ = self.html(task, order, status=status, **(soon if status == "paying" else {}))
+            self.assertIn(words, html)
+            self.assertIn("&lt;b&gt;Party", html)
+            self.assertNotIn("<b>Party", html)
+            self.assertNotIn("<i>", html)
+            self.assertNotIn("{%", html)
+
+    def test_times_are_in_the_time_zone_of_the_event(self):
+        start = (timezone.now() + timedelta(days=7)).replace(hour=16, minute=0)  # 8 pm in Dubai
+        event = self.create(timezone="Asia/Dubai", starts_at=start, ends_at=start + timedelta(hours=2))
+        self.order(event)
+        message = mail.outbox[-1]
+        self.assertIn("20:00 (Asia/Dubai)", message.body)
+        self.assertIn("8:00 pm</strong> (Asia/Dubai)", message.alternatives[0][0])
+        self.assertContains(self.guest.get(f"/go/{self.code()}/"), "20:00 (Asia/Dubai)")
+        until = start - timedelta(hours=1)
+        html, _ = self.html(tasks.send_offer_email, Order.objects.get(), status="paying", reserved_until=until)
+        self.assertIn("7:00 pm</strong> (Asia/Dubai)", html)
+
+    def test_every_qr_code_is_inside_the_email(self):
+        event = self.create()
+        kind = str(event.ticket_types.get().id)
+        self.join(event, items=[{"ticket_type": kind, "quantity": 3}])
+        html, message = self.html(tasks.send_tickets_email, Order.objects.get())
+        self.assertEqual(message.get_content_type(), "multipart/related")
+        sent = [part["Content-ID"].strip("<>") for part in message.walk() if part["Content-ID"]]
+        self.assertEqual(sent, ["ticket-1", "ticket-2", "ticket-3"])
+        self.assertEqual(re.findall(r'src="cid:([^"]+)"', html), sent)
 
 
 class TicketTypeTests(EventBase):

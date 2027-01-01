@@ -1,11 +1,10 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-<p>Hello {{ order.name }},</p>
-<p>The organizer changed the details of <strong>{{ event.title }}</strong>. It is now:</p>
-{% include "events/_details.html" with show_link=True %}
-<p>Your tickets are still valid.</p>
-<p><a href="{{ link }}">View or cancel your tickets</a></p>
-<p>The Mitnity Team</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block preview %}The organizer changed the details. Your tickets are still valid.{% endblock %}
+{% block band_colours %}background: #fdeccb; color: #704b00;{% endblock %}
+{% block band %}Hello {{ order.name }}, something changed{% endblock %}
+{% block content %}
+{% include "events/_mail_details.html" with show_link=True %}
+<p style="margin: 12px 0 0; color: #544d6e;">The organizer changed the details. Above is how it is now. <strong style="color: #211a3d;">Your tickets are still valid.</strong></p>
+{% include "email/_button.html" with words="View or cancel your tickets" %}
+{% endblock %}
+{% block foot %}If you cannot come, please cancel so that someone else can.{% endblock %}

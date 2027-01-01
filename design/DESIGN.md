@@ -361,6 +361,17 @@ The bottom menu is not on order and ticket pages, so that it never covers a QR c
 
 Icons: inline SVG from `icons/`, `class="m-icon"`, 20px, colour of the text.
 
+## Emails
+
+- All emails use `backend/communication/templates/email/base.html`. Change the look there, once.
+- Only the light theme: email programs change dark colours in their own way.
+- Write every style on the element itself, with solid colours. No style sheet, web font or 3D picture.
+- At most 480px wide, 20px at the sides. One main button, from `email/_button.html`.
+- The band with the tear line says what this is about. Purple: normal. Green: good news. Yellow:
+  needs attention. Red: cancelled.
+- QR codes are inside the email, 200px, black on white. The ticket code is written under each.
+- Always change the `.txt` file next to it too.
+
 ## Movement
 
 Hover and press 150ms (`--quick`). Changing place 400ms (`--move`). No endless movement. Later the owner wants

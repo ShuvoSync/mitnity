@@ -120,7 +120,10 @@ class Event(models.Model):
         return self.in_local_time(self.starts_at)
 
     def in_local_time(self, time):
-        return time and time.astimezone(zoneinfo.ZoneInfo(self.timezone))
+        """For showing only. Without a time zone in it, because templates would
+        otherwise change it to the time zone of the server."""
+        zone = zoneinfo.ZoneInfo(self.timezone)
+        return time and time.astimezone(zone).replace(tzinfo=None)
 
 
 class EventHelper(models.Model):

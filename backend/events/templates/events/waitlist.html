@@ -1,11 +1,10 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-<p>Hello {{ order.name }},</p>
-<h2>You are on the waiting list for {{ event.title }}</h2>
-{% include "events/_details.html" %}{% include "events/_items.html" %}
-<p>If places become free, we will email you {% if order.is_paid %}a link to pay{% else %}your tickets{% endif %}.</p>
-<p><a href="{{ link }}">Leave the waiting list</a></p>
-<p>The Mitnity Team</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block preview %}We email you if places become free.{% endblock %}
+{% block band_colours %}background: #fdeccb; color: #704b00;{% endblock %}
+{% block band %}Hello {{ order.name }}, you are on the waiting list{% endblock %}
+{% block content %}
+{% include "events/_mail_details.html" %}
+{% include "events/_mail_items.html" %}
+<p style="margin: 12px 0 0; color: #544d6e;">If places become free, we will email you {% if order.is_paid %}a link to pay{% else %}your tickets{% endif %}. You do not have to do anything.</p>
+{% endblock %}
+{% block foot %}Changed your mind? <a href="{{ link }}" style="color: #6a2fd6;">Leave the waiting list</a>{% endblock %}
