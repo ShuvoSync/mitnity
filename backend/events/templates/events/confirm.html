@@ -1,14 +1,10 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-<p>Hello {{ order.name }},</p>
-<h2>{{ event.title }}</h2>
-{% include "events/_details.html" %}
-<p>You asked for:</p>
-{% include "events/_items.html" %}
-<p>{% if order.waitlist %}The event is full. Use this link to join the waiting list:{% else %}<strong>You do not have a place yet.</strong> Use this link to {% if order.is_paid %}pay{% else %}confirm{% endif %}:{% endif %}</p>
-<p><a href="{{ link }}">{% if order.waitlist %}Join the waiting list{% elif order.is_paid %}Pay for my tickets{% else %}Get my tickets{% endif %}</a></p>
-<p>The link works for 24 hours. If you did not ask for this, ignore this email.</p>
-<p>The Mitnity Team</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block preview %}{% if order.waitlist %}Press the button to join the waiting list.{% else %}You do not have a place yet.{% endif %}{% endblock %}
+{% block band %}Hello {{ order.name }}, one more step{% endblock %}
+{% block content %}
+{% include "events/_mail_details.html" %}
+{% include "events/_mail_items.html" %}
+<p style="margin: 12px 0 0; color: #544d6e;">{% if order.waitlist %}The event is full. Press the button to join the waiting list.{% else %}<strong style="color: #211a3d;">You do not have a place yet.</strong> Press the button to {% if order.is_paid %}pay{% else %}confirm{% endif %}.{% endif %}</p>
+{% if order.waitlist %}{% include "email/_button.html" with words="Join the waiting list" %}{% elif order.is_paid %}{% include "email/_button.html" with words="Pay for my tickets" %}{% else %}{% include "email/_button.html" with words="Get my tickets" %}{% endif %}
+{% endblock %}
+{% block foot %}The link works for 24 hours. If you did not ask for this, ignore this email.{% endblock %}

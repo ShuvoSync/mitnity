@@ -1,0 +1,34 @@
+{% comment %}
+The frame of every email. Rules: design/DESIGN.md, "Emails".
+Email programs ignore style sheets, so every style is written on the thing itself.
+The colours are the light theme of design/tokens.css, made solid.
+Blocks: preview (the grey line in the inbox), band, band_colours, title, content, foot.
+{% endcomment %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+</head>
+<body style="margin: 0; padding: 0; background: #f8f5ff;">
+<div style="display: none; max-height: 0; overflow: hidden;">{% block preview %}{% endblock %}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: #f8f5ff; font-family: Outfit, 'Segoe UI', Arial, sans-serif; font-size: 16px; line-height: 1.5; color: #211a3d;">
+<tr><td align="center" style="padding: 32px 20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 480px;">
+<tr><td style="padding-bottom: 20px; font-size: 28px; line-height: 1; font-weight: 700; letter-spacing: -0.03em;">Mitnity</td></tr>
+<tr><td style="background: #ffffff; border-radius: 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding: 20px 24px; border-radius: 28px 28px 0 0; border-bottom: 3px dashed #ffffff; font-weight: 600; {% block band_colours %}background: #d3c6ff; color: #211a3d;{% endblock %}">{% block band %}{% endblock %}</td></tr>
+<tr><td style="padding: 24px;">
+<h1 style="margin: 0; font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere;">{% block title %}{{ event.title }}{% endblock %}</h1>
+{% block content %}{% endblock %}
+</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding: 20px 24px 0; font-size: 14px; line-height: 1.45; color: #544d6e;">{% block foot %}{% endblock %}<div style="margin-top: 8px;">The Mitnity Team</div></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

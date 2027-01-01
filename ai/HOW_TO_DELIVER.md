@@ -91,6 +91,8 @@ Done (the first upload did not start; the update with item 4 fixed that):
 11. Website in `frontend/` (Next.js 16, TypeScript) for everything the API can do: home, search,
     event, order, tickets with QR, sign up, login, password reset, account, organizer pages, door
     with camera scanner. In both compose files. New API address `/my/orders/`. One domain for all
+12. All 9 emails in the same look, from one frame (`email/base.html`), QR codes inside the
+    email. Fixed: emails showed Dhaka time for events in other time zones
 
 **Design is decided.** Before any page or screen, read `design/DESIGN.md` and use
 `design/tokens.css` and `design/components.css`. Do not show new styles unless he asks.

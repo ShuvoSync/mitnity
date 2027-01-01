@@ -1,3 +1,5 @@
+from email.mime.image import MIMEImage
+
 from celery import shared_task
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -42,8 +44,13 @@ def _send(order, template, subject, *, with_tickets=False):
     message.attach_alternative(
         render_to_string(f"events/{template}.html", context), "text/html"
     )
+    # "related": the pictures belong to the HTML, which shows them as cid:ticket-1
+    message.mixed_subtype = "related"
     for number, ticket in enumerate(tickets, start=1):
-        message.attach(f"ticket-{number}.png", qr_png(ticket.ticket_code), "image/png")
+        picture = MIMEImage(qr_png(ticket.ticket_code), "png")
+        picture.add_header("Content-ID", f"<ticket-{number}>")
+        picture.add_header("Content-Disposition", "inline", filename=f"ticket-{number}.png")
+        message.attach(picture)
     message.send()
 
 

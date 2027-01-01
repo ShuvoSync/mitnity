@@ -1,8 +1,9 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-<p>Hello {{ order.name }},</p>
-<p>The organizer has cancelled <strong>{{ event.title }}</strong>, planned for {{ event.local_start|date:"l, j F Y, H:i" }} ({{ event.timezone }}). Your tickets are no longer valid.{% if order.is_paid %} If you paid, you will get your money back in full.{% endif %}</p>
-<p>The Mitnity Team</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block preview %}The organizer cancelled this event.{% endblock %}
+{% block band_colours %}background: #fde0e5; color: #a81c38;{% endblock %}
+{% block band %}Hello {{ order.name }}, this event is cancelled{% endblock %}
+{% block content %}
+{% include "events/_mail_details.html" %}
+<p style="margin: 12px 0 0; color: #544d6e;">The organizer cancelled this event. Your tickets are no longer valid.{% if order.is_paid %} <strong style="color: #211a3d;">If you paid, you will get your money back in full.</strong>{% endif %}</p>
+{% endblock %}
+{% block foot %}You do not have to do anything.{% endblock %}

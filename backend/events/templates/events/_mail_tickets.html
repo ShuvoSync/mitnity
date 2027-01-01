@@ -1,0 +1,7 @@
+{% comment %}The pictures are attached by events/tasks.py with the names ticket-1, ticket-2...{% endcomment %}
+{% for ticket in tickets %}<div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #dedde2; text-align: center;">
+<strong>{{ ticket.ticket_type.name }}, ticket {{ forloop.counter }} of {{ tickets|length }}</strong><br>
+<img src="cid:ticket-{{ forloop.counter }}" width="200" height="200" alt="QR code of ticket {{ forloop.counter }}" style="background: #ffffff;"><br>
+<span style="font-family: Consolas, monospace; font-size: 14px; color: #544d6e; overflow-wrap: anywhere;">{{ ticket.ticket_code }}</span>
+</div>
+{% endfor %}

@@ -1,10 +1,10 @@
-<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-<p>Hello {{ order.name }},</p>
-<h2>{{ event.title }} starts soon</h2>
-{% include "events/_details.html" %}{% include "events/_tickets.html" %}<p>If you cannot come, please cancel so that someone else can.</p>
-<p><a href="{{ link }}">View or cancel your tickets</a></p>
-<p>The Mitnity Team</p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block preview %}{{ event.local_start|date:"l j F" }}, {{ event.local_start|date:"g:i A"|lower }}. Your QR codes are in this email.{% endblock %}
+{% block band %}Hello {{ order.name }}, it starts soon{% endblock %}
+{% block content %}
+{% include "events/_mail_details.html" %}
+<p style="margin: 12px 0 0; color: #544d6e;">Show one QR code for each person at the door. Anyone who has a code can use that ticket, so only share it with your own guests.</p>
+{% include "events/_mail_tickets.html" %}
+{% include "email/_button.html" with words="View or cancel your tickets" %}
+{% endblock %}
+{% block foot %}If you cannot come, please cancel so that someone else can.{% endblock %}
