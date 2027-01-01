@@ -1,0 +1,269 @@
+/* Mitnity components. Needs tokens.css first. Rules and examples: DESIGN.md, guide.html.
+   Never write a colour, size or space here as a number when tokens.css has it. */
+
+/* Page ------------------------------------------------------------------- */
+.m-page, .m-page *, .m-page *::before, .m-page *::after { box-sizing: border-box; }
+.m-page {
+  container: page / inline-size; position: relative; isolation: isolate; overflow: clip; min-height: 100vh;
+  background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--font-main); -webkit-font-smoothing: antialiased;
+}
+.m-page::before { /* the soft lights. Pages other than home use .m-page--quiet */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(520px 520px at 10% 220px, var(--glow-1), transparent),
+    radial-gradient(560px 560px at 90% 420px, var(--glow-2), transparent),
+    radial-gradient(540px 540px at 22% 1140px, var(--glow-3), transparent),
+    radial-gradient(520px 520px at 96% 1560px, var(--glow-1), transparent);
+}
+.m-page--quiet::before {
+  background:
+    radial-gradient(520px 420px at 8% 0, var(--glow-1), transparent),
+    radial-gradient(620px 460px at 94% 40px, var(--glow-2), transparent);
+}
+/* :where() keeps these weak, so any class below can change them */
+:where(.m-page) :where(h1, h2, h3, p, ul, dl, dd, form, figure) { margin: 0; }
+:where(.m-page a) { color: var(--main); }
+.m-page :focus-visible { outline: 3px solid var(--main); outline-offset: 3px; }
+.m-wrap { max-width: calc(var(--page-max) + 48px); margin-inline: auto; padding-inline: var(--space-24); }
+.m-wrap--form { max-width: calc(480px + 48px); }
+.m-main { padding-bottom: var(--space-64); }
+.m-section { margin-top: var(--space-48); display: flex; flex-direction: column; gap: var(--space-24); }
+.m-stack { display: flex; flex-direction: column; gap: var(--space-24); }
+.m-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.m-fact { display: flex; align-items: center; gap: var(--space-8); color: var(--dim); } /* icon + words */
+.m-push { margin-left: auto; }
+
+/* Words ------------------------------------------------------------------ */
+.m-display { font-size: 76px; line-height: 1.02; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
+.m-title { font-size: 48px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
+.m-heading { font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.m-card-big { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.m-card-title { font-size: 24px; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; }
+.m-lead { font-size: 20px; line-height: 1.45; color: var(--dim); }
+.m-strong { font-weight: 600; }
+.m-small { font-size: 14px; line-height: 1.45; }
+.m-dim { color: var(--dim); }
+.m-price { font-weight: 600; color: var(--main); }
+
+/* Icons: 24px drawing, line 2. Pictures: the 3D objects ------------------- */
+.m-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.m-pic { display: block; object-fit: contain; filter: drop-shadow(0 12px 14px var(--pic-shadow)); }
+.m-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+[data-theme="light"] .m-sun, [data-theme="dark"] .m-moon { display: none; }
+
+/* Buttons ---------------------------------------------------------------- */
+.m-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: 48px; padding: 0 var(--space-24);
+  border: 0; border-radius: var(--radius-full); background: var(--main); color: var(--on-main);
+  font: 600 16px/1 var(--font-main); text-decoration: none; white-space: nowrap; cursor: pointer; transition: filter var(--quick), transform var(--quick);
+}
+.m-btn:hover { filter: brightness(1.08); }
+.m-btn:active { transform: scale(0.98); }
+.m-btn--soft { background: var(--soft); color: var(--text); border: 1px solid var(--edge); }
+.m-btn--text { background: transparent; color: var(--main); padding-inline: var(--space-12); }
+.m-btn--bad { background: var(--bad); color: var(--bad-bg); }
+[data-theme="light"] .m-btn--bad { color: #ffffff; }
+.m-btn--wide { width: 100%; }
+.m-btn:disabled, .m-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; filter: none; transform: none; }
+.m-round {
+  width: 48px; height: 48px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0;
+  border-radius: 50%; background: var(--soft); color: var(--text); cursor: pointer; text-decoration: none;
+}
+.m-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--space-12); color: var(--text); font-weight: 500; text-decoration: none; }
+
+/* Card ------------------------------------------------------------------- */
+.m-card {
+  padding: var(--space-24); border-radius: var(--radius-lg); border: 1px solid var(--edge); background: var(--glass);
+  box-shadow: var(--lift); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
+}
+.m-card--stack { display: flex; flex-direction: column; gap: var(--space-16); }
+.m-grid { display: grid; gap: var(--space-24); grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+
+/* Event type ticket (tall) ----------------------------------------------- */
+.m-types { display: grid; gap: var(--space-24); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.m-type {
+  width: 100%;   --cut: 248px; display: flex; flex-direction: column; padding: 0; border: 0; border-radius: var(--radius-lg); background: var(--tint); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; transition: filter var(--quick);
+  -webkit-mask: radial-gradient(circle 15px at 0 var(--cut), transparent 97%, #000) , radial-gradient(circle 15px at 100% var(--cut), transparent 97%, #000);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle 15px at 0 var(--cut), transparent 97%, #000), radial-gradient(circle 15px at 100% var(--cut), transparent 97%, #000);
+  mask-composite: intersect;
+}
+.m-type:hover { filter: brightness(1.12); }
+.m-type:focus-visible { outline-offset: -6px; }
+.m-type__top { height: var(--cut); width: 100%; display: flex; align-items: center; justify-content: center; }
+.m-type__top .m-pic { width: 212px; height: 212px; }
+.m-type__tear { align-self: stretch; margin: 0 var(--space-24); border-top: 3px dashed var(--edge); }
+.m-type__text { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-20) var(--space-24) var(--space-24); }
+.m-type[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--main); }
+.m-type[aria-pressed="true"] .m-type__tear { border-color: var(--main); }
+
+/* Event ticket (wide) ---------------------------------------------------- */
+.m-tickets { display: grid; gap: var(--space-24); grid-template-columns: repeat(auto-fill, minmax(min(500px, 100%), 1fr)); }
+.m-ticket {
+  --stub: 136px; display: flex; align-items: stretch; min-height: 184px; border-radius: var(--radius-lg); background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); color: var(--text); text-decoration: none; transition: filter var(--quick);
+  -webkit-mask: radial-gradient(circle 15px at calc(100% - var(--stub)) 0, transparent 97%, #000), radial-gradient(circle 15px at calc(100% - var(--stub)) 100%, transparent 97%, #000);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle 15px at calc(100% - var(--stub)) 0, transparent 97%, #000), radial-gradient(circle 15px at calc(100% - var(--stub)) 100%, transparent 97%, #000);
+  mask-composite: intersect;
+}
+a.m-ticket:hover { filter: brightness(1.12); }
+a.m-ticket:focus-visible { outline-offset: -6px; }
+.m-ticket__pic { width: 176px; flex: none; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--tint); }
+.m-ticket__pic .m-pic { width: 148px; height: 148px; }
+.m-ticket__text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--space-8); padding: var(--space-20) var(--space-24); }
+.m-ticket__stub { width: var(--stub); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 3px dashed var(--edge); line-height: 1.1; }
+.m-ticket__date { font-size: 48px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+.m-ticket__stub .m-price { margin-top: var(--space-12); font-size: 18px; }
+.m-ticket--off { opacity: 0.6; }
+
+/* Colours by event type. Add a new type here and in tokens.css ------------ */
+.m-music { --tint: var(--tint-music); --dot: var(--dot-music); }
+.m-food { --tint: var(--tint-food); --dot: var(--dot-food); }
+.m-sports { --tint: var(--tint-sports); --dot: var(--dot-sports); }
+.m-family { --tint: var(--tint-family); --dot: var(--dot-family); }
+.m-arts { --tint: var(--tint-arts); --dot: var(--dot-arts); }
+.m-business { --tint: var(--tint-business); --dot: var(--dot-business); }
+
+/* Week calendar ---------------------------------------------------------- */
+.m-week { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-16) var(--space-32); }
+.m-week__days { flex: 1 1 320px; min-width: 0; display: flex; gap: var(--space-12); }
+.m-day {
+  flex: 1; min-width: 0; height: 100px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4);
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.2; cursor: pointer;
+}
+.m-day--events { background: var(--soft); }
+.m-day strong { font-size: 24px; line-height: 1.1; font-weight: 700; }
+.m-day__dots { display: flex; gap: var(--space-4); height: 8px; }
+.m-day__dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.m-day[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
+.m-day[aria-pressed="true"] .m-day__dots i { background: currentColor; }
+
+/* Search ----------------------------------------------------------------- */
+.m-search {
+  width: 100%; max-width: 600px;   display: flex; align-items: center; gap: var(--space-12); height: 68px; padding-left: var(--space-24); border-radius: var(--radius-full);
+  border: 1px solid var(--edge); background: var(--glass); box-shadow: var(--lift); color: var(--dim); font-size: 18px;
+  -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
+}
+.m-search input { flex: 1; min-width: 0; height: 100%; padding: 0 var(--space-24) 0 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--text); font: inherit; }
+.m-search input:focus { outline: none; }
+.m-search:focus-within { outline: 3px solid var(--main); outline-offset: 3px; }
+.m-search input::placeholder { color: var(--dim); opacity: 1; }
+.m-search--small { height: 48px; padding-left: var(--space-16); background: var(--soft); box-shadow: none; font-size: 16px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Forms ------------------------------------------------------------------ */
+.m-field { display: flex; flex-direction: column; gap: var(--space-8); }
+.m-field label { font-weight: 600; }
+.m-input {
+  width: 100%; height: 52px; padding: 0 var(--space-16); border: 1px solid var(--control); border-radius: var(--radius-md);
+  background: var(--soft); color: var(--text); font: 400 16px/1.5 var(--font-main);
+}
+textarea.m-input { height: auto; min-height: 128px; padding-block: var(--space-12); }
+select.m-input option { background: var(--solid); color: var(--text); }
+.m-input::placeholder { color: var(--dim); opacity: 1; }
+.m-input[aria-invalid="true"] { border: 2px solid var(--bad); }
+.m-help { font-size: 14px; line-height: 1.45; color: var(--dim); }
+.m-error { display: flex; align-items: center; gap: var(--space-8); font-size: 14px; line-height: 1.45; font-weight: 500; color: var(--bad); }
+
+/* Number of tickets ------------------------------------------------------ */
+.m-count { display: flex; align-items: center; gap: var(--space-4); }
+.m-count button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--soft); color: var(--text); font: 400 22px/1 var(--font-main); cursor: pointer; }
+.m-count output { min-width: 36px; text-align: center; font-size: 18px; font-weight: 600; }
+
+/* Rows in a card: guests, orders, ticket types ---------------------------- */
+.m-rows > * { display: flex; align-items: center; gap: var(--space-16); min-height: 72px; padding-block: var(--space-12); border-top: 1px solid var(--line); }
+.m-rows > *:first-child { border-top: 0; }
+.m-rows__text { flex: 1; min-width: 0; }
+
+/* Labels and messages ---------------------------------------------------- */
+.m-label { display: inline-flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-12); border-radius: var(--radius-sm); background: var(--soft); color: var(--text); font-size: 14px; line-height: 1.45; font-weight: 500; white-space: nowrap; }
+.m-note { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-16); border-radius: var(--radius-md); background: var(--soft); }
+.m-note .m-icon { margin-top: 2px; }
+.m-ok { background: var(--ok-bg); color: var(--ok); }
+.m-warn { background: var(--warn-bg); color: var(--warn); }
+.m-bad { background: var(--bad-bg); color: var(--bad); }
+.m-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-12); padding: var(--space-48) var(--space-24); text-align: center; }
+.m-empty .m-pic { width: 148px; height: 148px; }
+
+/* Numbers and progress --------------------------------------------------- */
+.m-number { font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.m-progress { height: 8px; border-radius: var(--radius-full); background: var(--soft); overflow: hidden; }
+.m-progress i { display: block; height: 100%; border-radius: inherit; background: var(--main); }
+[data-theme="light"] .m-progress { background: var(--line); }
+
+/* Dialog ----------------------------------------------------------------- */
+.m-dialog { width: min(480px, 100%); padding: var(--space-32); border-radius: var(--radius-lg); border: 1px solid var(--edge); background: var(--solid); color: var(--text); box-shadow: var(--float); display: flex; flex-direction: column; gap: var(--space-16); }
+.m-dialog .m-row { margin-top: var(--space-8); justify-content: flex-end; }
+
+/* Top bar, and the search bar that moves into it ------------------------- */
+.m-bar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid transparent; transition: background var(--move), border-color var(--move); }
+.m-bar > .m-wrap { display: flex; align-items: center; gap: var(--space-12); min-height: 76px; }
+.m-logo { flex: none; font-size: 28px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; color: var(--text); text-decoration: none; }
+.m-bar__mid { flex: 1; min-width: 0; max-width: 460px; margin-inline: auto; }
+.m-moved .m-bar, .m-page--quiet .m-bar { background: var(--bar); border-color: var(--edge); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+.m-home .m-bar__mid { opacity: 0; visibility: hidden; transform: translateY(22px) scale(1.12); transition: opacity 300ms, visibility 300ms, transform var(--move); }
+.m-home.m-docked .m-bar__mid { opacity: 1; visibility: visible; transform: none; }
+.m-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-20); padding: var(--space-64) 0; text-align: center; }
+.m-hero > .m-pic { position: absolute; }
+.m-hero > :not(.m-pic) { position: relative; }
+.m-hero .m-lead { max-width: 32ch; text-wrap: balance; }
+.m-hero__search { width: 100%; max-width: 600px; margin-top: var(--space-8); }
+.m-hero__search > * { transition: opacity 250ms, transform var(--move); }
+.m-docked .m-hero__search > * { opacity: 0; transform: translateY(-34px) scale(0.8); }
+
+/* Bottom menu: phones only ------------------------------------------------ */
+.m-nav { display: none; }
+
+/* Phones: 640px and smaller ---------------------------------------------- */
+@container page (max-width: 640px) {
+  .m-wrap { padding-inline: var(--space-20); }
+  .m-display { font-size: 44px; }
+  .m-title { font-size: 36px; }
+  .m-heading { font-size: 28px; }
+  .m-card-big { font-size: 24px; }
+  .m-card-title { font-size: 20px; }
+  .m-lead { font-size: 18px; }
+  .m-section, .m-stack { gap: var(--space-16); }
+  .m-card { padding: var(--space-16); }
+  .m-grid, .m-types, .m-tickets { gap: var(--space-16); }
+  .m-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .m-type { --cut: 188px; }
+  .m-type__top .m-pic { width: 156px; height: 156px; }
+  .m-type__tear { margin: 0 var(--space-20); }
+  .m-type__text { padding: var(--space-16) var(--space-20) var(--space-20); }
+  .m-ticket { --stub: 96px; min-height: 148px; }
+  .m-ticket__pic { width: 104px; }
+  .m-ticket__pic .m-pic { width: 92px; height: 92px; }
+  .m-ticket__text { padding: var(--space-16) var(--space-12); }
+  .m-ticket__text .m-dim { font-size: 14px; line-height: 1.45; }
+  .m-ticket__date { font-size: 36px; }
+  .m-ticket__stub .m-price { margin-top: var(--space-8); font-size: 16px; }
+  .m-week__days { gap: 2px; flex-basis: 100%; }
+  .m-day { height: 86px; }
+  .m-day strong { font-size: 20px; }
+  .m-search { height: 60px; }
+  .m-search--small { height: 48px; }
+  .m-dialog { padding: var(--space-24); }
+  .m-bar > .m-wrap { min-height: 72px; }
+  .m-bar .m-wide { display: none; }
+  .m-bar__mid { margin-inline: 0; max-width: none; }
+  .m-logo { margin-right: auto; }
+  .m-home:not(.m-docked) .m-bar__mid { position: absolute; left: var(--space-20); right: 88px; width: auto; pointer-events: none; }
+  .m-docked .m-bar .m-swap { display: none; }
+  .m-hero { padding: 128px 0 var(--space-48); } /* 128 = room for the two pictures */
+  .m-nav {
+    position: sticky; bottom: var(--space-16); z-index: 9; margin: 0 var(--space-20) var(--space-16); padding: var(--space-8); display: flex; gap: var(--space-4);
+    border: 1px solid var(--edge); border-radius: 32px; background: var(--nav); box-shadow: var(--float);
+  }
+  .m-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-8) 0; border-radius: 24px; color: var(--dim); font-size: 14px; line-height: 1.45; font-weight: 500; text-decoration: none; }
+  .m-nav a[aria-current="page"] { background: var(--main); color: var(--on-main); }
+}
+
+/* No blur: old phones (.m-simple on .m-page), and people who ask for less glass */
+.m-simple :is(.m-card, .m-ticket, .m-search, .m-bar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.m-simple :is(.m-card, .m-ticket) { background: var(--solid); }
+.m-simple .m-bar { background: var(--nav); }
+@media (prefers-reduced-transparency: reduce) { .m-card, .m-ticket { background: var(--solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .m-page *, .m-page *::before { transition: none !important; animation: none !important; } }
